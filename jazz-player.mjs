@@ -4,13 +4,13 @@ import { djShuffleSettings } from './jazz-settings.mjs';
 import { createJazzCastUI } from './jazz-cast.mjs';
 import { createJazzBandUI } from './jazz-band-ui.mjs?v=5';
 import { createJazzNamingUI } from './jazz-name-ui.mjs?v=4';
-import { createJazzBeatmapUI } from './jazz-beatmap-ui.mjs?v=8';
+import { createJazzBeatmapUI } from './jazz-beatmap-ui.mjs?v=9';
 import { parseJazzDotVoice } from './jazz-dot-voices.mjs';
 import { JAZZ_DEFAULT_SETTINGS, validateJazzArrangement } from './jazz-radio-contract.mjs';
 import { chordReceipt, downloadReceipt, encodeJazzWave, loadLearnedProgressions, loadSavedGroove, readLegacyProgressions, rememberNamedProgression, savePassage, showPassages, syncPassage } from './jazz-library.mjs?v=4';
 import { connectJazzChain, jazzChainConnected } from './jazz-site.mjs?v=3';
 import { BEATMAP_BYTE_LIMIT } from './beatmap/band-beatmap.mjs';
-import { prepareBeatmap } from './beatmap/render-request.mjs?v=8';
+import { prepareBeatmap } from './beatmap/render-request.mjs?v=9';
 import { tickAt } from './core.mjs';
 
 (() => {

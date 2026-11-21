@@ -3,6 +3,10 @@ const BANK_KEY='doodle-jazz-beatmap-waves-v1';
 const waveBank={waves:WaveLibrary.stockWaves(),selected:'stock-sine',cache:new Map(),removed:null,storageOK:true};
 try{const saved=localStorage.getItem(BANK_KEY);if(saved)waveBank.waves=WaveLibrary.merge(waveBank.waves,WaveLibrary.validateBundle(JSON.parse(saved)));}catch(error){waveBank.storageOK=false;}
 const defaultDrumKit=DrumDSP.defaultKit();
+const drumKits = {
+  classic: Object.fromEntries(defaultDrumKit.pattern.tracks.map(track => [track.id, track.waveId])),
+  beatbox: Object.fromEntries(Object.entries(BeatboxDSP.voices).map(([lane, voice]) => [lane, voice.id]))
+};
 const drum={...defaultDrumKit.pattern,padStash:new Map(),editBar:0,follow:true,measureStash:new Map(),volume:defaultDrumKit.drumVolume,selected:0,playing:false,pending:false,token:0,auditionToken:0,timer:null,nextTime:0,step:0,queue:[],current:-1,bus:null,context:null,cache:new Map(),voices:new Set()};
 window.dotDrum=drum;window.dotWaveBank=waveBank;
 const drumRows = [], stepNumbers = [];
@@ -165,6 +169,8 @@ async function previewDrumHit(){
 }
 function renderDrumRows() {
   const offset = drum.editBar * drumStepCount();
+  const kit = Object.keys(drumKits).find(key => drum.tracks.every(track => track.waveId === drumKits[key][track.id]));
+  $('drum-kit').value = kit ?? 'custom';
   drumRows.forEach((row, index) => {
     const track = drum.tracks[index];
     row.container.classList.toggle('selected', index === drum.selected);
@@ -246,6 +252,12 @@ function applyPattern(style,randomize=false){
 }
 function signalsForTracks(){return Object.fromEntries(waveBank.waves.map(w=>[w.id,waveSignal(w.id)]));}
 function drumPattern(){return {bpm:drum.bpm,swing:drum.swing,bars:drum.bars,meter:{...drum.meter},tracks:drum.tracks,pads:drum.pads};}
+$('drum-kit').addEventListener('change', event => {
+  const kit = drumKits[event.target.value];
+  if (!kit) return;
+  for (const track of drum.tracks) track.waveId = kit[track.id];
+  renderHitShaper();
+});
 $('bank-select').addEventListener('change',e=>{waveBank.selected=e.target.value;renderBank();});
 $('bank-to-drum').addEventListener('click',()=>{drum.tracks[drum.selected].waveId=selectedWave().id;renderHitShaper();notice(`${selectedWave().name} loaded into ${drum.tracks[drum.selected].name}.`);});
 $('bank-remove').addEventListener('click',()=>{const wave=selectedWave();if(wave.id.startsWith('stock-'))return;waveBank.removed={wave,index:waveBank.waves.findIndex(w=>w.id===wave.id),tracks:drum.tracks.map(t=>t.waveId),pads:drum.pads.map(p=>p.waveId)};waveBank.waves=waveBank.waves.filter(w=>w.id!==wave.id);drum.tracks.forEach(t=>{if(t.waveId===wave.id)t.waveId='stock-sine';});waveBank.cache.delete(wave.id);drum.cache.clear();saveBankStorage();renderBank();renderHitShaper();notice('Wave removed. Undo remove is available.');});

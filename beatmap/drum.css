@@ -5,7 +5,8 @@
   flex-wrap: wrap;
 }
 .drum-top { justify-content: space-between; margin-bottom: 10px; }
-.drum-top > button { font-size: 12px; }
+.drum-top > button, .drum-kit { font-size: 12px; }
+.drum-kit { margin-left: auto; }
 .live-position { display: inline-flex; align-items: center; gap: 7px; min-height: 1.5em; font: 12px/1.3 var(--mono); }
 .live-position.is-live::before {
   content: '';

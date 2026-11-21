@@ -2,6 +2,7 @@
  'use strict';
  const FX=typeof module!=='undefined'&&module.exports?require('./effects-dsp.js'):root.EffectsDSP;
  const Studio=typeof module!=='undefined'&&module.exports?require('./studio-dsp.js'):root.StudioDSP;
+ const Beatbox=typeof module!=='undefined'&&module.exports?require('./beatbox-dsp.js'):root.BeatboxDSP;
  if(!Studio)throw new Error('DrumDSP needs StudioDSP.');
  const MODIFIERS=['','up','down','soft','short','long','double','triple','flam','accent'];
  function validateModifiers(value,length){if(value===undefined)return undefined;if(!Array.isArray(value)||value.length!==length||!value.every(v=>MODIFIERS.includes(v)))throw new Error('Invalid hit modifiers.');return [...value];}
@@ -91,6 +92,11 @@
   const {real,imag}=signalCoefficients(signal);
   const output=new Float32Array(frames);
   if(track.mute||voice.level===0)return output;
+  const beatbox=Beatbox.profile(track.waveId);
+  if(beatbox){
+   Beatbox.render(beatbox,voice,rate,output,seedFor(track));
+   return FX.process(output,rate,signal.effects,{tail:true});
+  }
   // The table is limited for the highest point of the pitch sweep, so corners
   // in a custom shape cannot fold back into audible aliases at the attack.
   const highestPitch=voice.pitch*2**(voice.sweep/12);

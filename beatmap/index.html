@@ -7,7 +7,7 @@
 <title>beatMAP · Doodle Jazz</title>
 <link rel="stylesheet" href="../jazz-theme.css">
 <link rel="stylesheet" href="./editor.css?v=6">
-<link rel="stylesheet" href="./drum.css?v=6">
+<link rel="stylesheet" href="./drum.css?v=7">
 <link rel="stylesheet" href="./drum-notes.css?v=6">
 </head>
 <body>
@@ -16,6 +16,7 @@
     <h1 id="rhythm-title">beatMAP</h1>
     <div class="drum-top">
       <span id="beat-position" class="live-position">Ready</span>
+      <label class="drum-kit" for="drum-kit">Drum sounds <select id="drum-kit"><option value="classic">Classic drums</option><option value="beatbox">Beatbox</option><option value="custom" hidden disabled>Custom</option></select></label>
       <button id="beat-play" aria-pressed="false">Solo preview</button>
     </div>
     <div class="beat-measure-nav">
@@ -79,19 +80,20 @@
 <script defer src="./effects-dsp.js"></script>
 <script defer src="./amp-tone.js"></script>
 <script defer src="./studio-dsp.js"></script>
-<script defer src="./wave-library.js"></script>
+<script defer src="./beatbox-dsp.js"></script>
+<script defer src="./wave-library.js?v=2"></script>
 <script defer src="./drum-notes.js"></script>
-<script defer src="./drum-dsp.js?v=5"></script>
+<script defer src="./drum-dsp.js?v=6"></script>
 <script defer src="./midi-io.js"></script>
 <script defer src="./drum-program.js"></script>
 <script defer src="./editor-host.js"></script>
-<script defer src="./drum-ui.js?v=7"></script>
+<script defer src="./drum-ui.js?v=8"></script>
 <script defer src="./drum-pads.js?v=5"></script>
 <script defer src="./drum-notes-ui.js"></script>
 <script defer src="./hit-modifiers.js"></script>
 <script defer src="./drum-program-ui.js?v=6"></script>
 <script defer src="./pad-wave-editor.js"></script>
 <script defer src="./measure-editing.js"></script>
-<script type="module" src="./editor-actions.mjs?v=8"></script>
+<script type="module" src="./editor-actions.mjs?v=9"></script>
 </body>
 </html>

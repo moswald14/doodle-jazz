@@ -2,8 +2,9 @@
 import './effects-dsp.js';
 import './amp-tone.js';
 import './studio-dsp.js';
-import './wave-library.js';
-import './drum-dsp.js?v=5';
+import './beatbox-dsp.js';
+import './wave-library.js?v=2';
+import './drum-dsp.js?v=6';
 import './drum-program.js';
 import './midi-io.js';
 import { BEATMAP_BYTE_LIMIT, BEATMAP_RATE, validateBandBeatmap } from './band-beatmap.mjs?v=6';
