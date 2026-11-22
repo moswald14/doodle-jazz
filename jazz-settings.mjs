@@ -3,13 +3,18 @@ import { DJ_STYLES } from './jazz-core.mjs';
 import { validateJazzArrangement } from './jazz-radio-contract.mjs';
 
 const styles = Object.freeze(Object.keys(DJ_STYLES));
-const settingsKeys = Object.freeze(['style', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']);
+export const JAZZ_SHUFFLE_FIELDS = Object.freeze(['style', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']);
 const families = Object.freeze([
   Object.freeze({ name: 'Mellow', ending: 'room', tempo: -18, spread: 6, swing: 3, room: 53, piano: 78, bass: 84, drums: 45 }),
   Object.freeze({ name: 'Warm', ending: 'trio', tempo: 0, spread: 6, swing: 0, room: 35, piano: 84, bass: 86, drums: 60 }),
   Object.freeze({ name: 'Bright', ending: 'conversation', tempo: 17, spread: 7, swing: -4, room: 22, piano: 90, bass: 86, drums: 71 })
 ]);
 const bounded = (value, low, high) => Math.min(high, Math.max(low, Math.round(value)));
+
+export function djTimeSeed(time = Date.now()) {
+  // The composer and song naming use nonzero 32-bit seeds.
+  return ((time ^ Math.floor(time / 0x100000000)) >>> 0) || 1;
+}
 
 function seededRandom(seed) {
   // A zero seed is valid too. Advancing before mixing avoids an absorbing zero
@@ -68,7 +73,7 @@ export function djShuffleSettings(current, seed) {
 
   // Even a repeated seed should make a new audible choice when the listener
   // feeds the previous result back in. A one-BPM step preserves the same family.
-  if (settingsKeys.every(key => previous[key] === settings[key])) {
+  if (JAZZ_SHUFFLE_FIELDS.every(key => previous[key] === settings[key])) {
     settings.tempo += settings.tempo < highTempo ? 1 : -1;
   }
   return settings;
