@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { JAZZ_DRUM_SLOTS, JAZZ_DRUM_TAKES } from './jazz-drum-sounds.mjs';
 
-// Each pack contains equal-length takes in pitch order. Piano pairs are soft then medium.
+// Each pack contains equal-length takes in pitch order, with quiet layers first.
 const packs = {
   piano: { notes: Array.from({ length: 12 }, (_, index) => 51 + 3 * index), seconds: 1.7, layers: 2 },
-  bass: { notes: [33, 36, 39, 42, 48, 51, 54], seconds: 1.65, layers: 1 }
+  bass: { notes: [33, 36, 39, 42, 48, 51, 54], seconds: 1.65, layers: 1 },
+  sax: { notes: Array.from({ length: 12 }, (_, index) => 54 + 2 * index), seconds: 1.35, layers: 2 }
 };
 
 async function decodePack(context, part) {
@@ -47,7 +48,7 @@ async function loadDrumKit(context) {
 }
 
 export async function loadJazzRecordings(context, available = {}) {
-  const parts = ['piano', 'bass', 'drums'];
+  const parts = ['piano', 'bass', 'drums', 'sax'];
   const results = await Promise.allSettled(parts.map(part => available[part] ?? (part === 'drums'
     ? loadDrumKit(context) : loadPack(context, part, packs[part]))));
   return Object.fromEntries(results.flatMap((result, index) => result.status === 'fulfilled' ? [[parts[index], result.value]] : []));

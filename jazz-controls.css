@@ -126,7 +126,7 @@ main { padding-top: 12px; }
 }
 .jazz-instrument .mix-head { margin: 0; gap: 6px; }
 .jazz-instrument .mix-head label { font-weight: 600; font-size: 12px; }
-.jazz-instrument .mix-head button, .jazz-playback-bar button, .key-wheel-tools button {
+.jazz-instrument .mix-head button, .jazz-playback-bar button, .key-wheel-tools button, .jazz-guest-players button {
   width: auto;
   min-height: 27px;
   border: 1px solid var(--line);
@@ -193,7 +193,7 @@ main { padding-top: 12px; }
 .arrangement-toggles { margin-top: 9px; }
 .band-toggle, .voice-switch { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
 .band-toggle input, .voice-switch input { margin: 0; width: 15px; height: 15px; accent-color: var(--ink); }
-.jazz-singer { padding-top: 7px; }
+.jazz-guest-players { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 12px; padding-top: 7px; }
 .band-controls p, .jazz-playback-bar p { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
 .band-controls p { text-align: center; }
 .jazz-playback-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; border-top: 1px solid var(--line); margin-top: 11px; padding-top: 9px; }

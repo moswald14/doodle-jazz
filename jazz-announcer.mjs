@@ -27,7 +27,7 @@ export function createJazzVoiceSettings() {
   const key = 'doodle-jazz-announcer-v1';
   const $ = id => document.getElementById(id);
   const voice = $('announce-voice'), volume = $('announce-volume'), signoff = $('announce-signoff');
-  const news = $('announce-news-every'), spots = $('announce-spots');
+  const news = $('announce-news-every'), spots = $('announce-spots'), oneLiners = $('announce-one-liners');
   let stored;
   try { stored = JSON.parse(localStorage.getItem(key)); } catch {}
   const settings = {
@@ -35,7 +35,8 @@ export function createJazzVoiceSettings() {
     volume: Number.isInteger(stored?.volume) && stored.volume >= 0 && stored.volume <= 100 ? stored.volume : 100,
     signoff: typeof stored?.signoff === 'string' ? stored.signoff.slice(0, 100) : defaultSignoff,
     newsEvery: newsCadences.includes(stored?.newsEvery) ? stored.newsEvery : stored?.news === true ? 1 : 0,
-    spots: stored?.spots !== false
+    spots: stored?.spots !== false,
+    oneLiners: stored?.oneLiners !== false
   };
   const speech = window.speechSynthesis;
   function populate() {
@@ -54,6 +55,7 @@ export function createJazzVoiceSettings() {
   signoff.value = settings.signoff;
   news.value = settings.newsEvery;
   spots.checked = settings.spots;
+  oneLiners.checked = settings.oneLiners;
   voice.addEventListener('change', () => save('voice', voice.value));
   volume.addEventListener('input', () => {
     save('volume', Number(volume.value));
@@ -65,6 +67,7 @@ export function createJazzVoiceSettings() {
     if (newsCadences.includes(cadence)) save('newsEvery', cadence);
   });
   spots.addEventListener('change', () => save('spots', spots.checked));
+  oneLiners.addEventListener('change', () => save('oneLiners', oneLiners.checked));
   return settings;
 }
 

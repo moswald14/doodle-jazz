@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { DJ_GENRES as DJ_STYLES, genreMeter } from './jazz-genres.mjs?v=2';
-import { validateJazzArrangement } from './jazz-radio-contract.mjs?v=4';
+import { validateJazzArrangement } from './jazz-radio-contract.mjs?v=5';
 
 const styles = Object.freeze(Object.keys(DJ_STYLES));
 export const JAZZ_OPENING_MIX_FIELDS = Object.freeze(['style', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']);
@@ -48,9 +48,10 @@ export function jazzStageTitle(settings, seed) {
   const key = settings.keyRoot === 'auto' ? DJ_STYLES[settings.style].tonic : settings.keyRoot;
   const pulse = settings.swing <= 1 ? Math.round(settings.swing * 100) : settings.swing;
   const mix = [settings.style, ...jazzInstrumentGenres(settings), key, settings.beatsPerBar,
-    settings.phraseBars, tempo, pulse, settings.singer && !settings.beatOnly].join('/');
+    settings.phraseBars, tempo, pulse, settings.singer && !settings.beatOnly];
+  if (settings.sax && !settings.beatOnly) mix.push('tenor sax');
   let hash = seed >>> 0;
-  for (const char of mix) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
+  for (const char of mix.join('/')) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
   const openers = titleOpeners[tempo < 96 ? 0 : tempo < 132 ? 1 : 2];
   const endings = settings.beatOnly ? ['Break', 'Drum Circle', 'Backbeat'] : titleEndings[jazzStageGenre(settings)];
   return openers[hash % openers.length] + ' ' + endings[(hash >>> 8) % endings.length];
