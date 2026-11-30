@@ -1,0 +1,128 @@
+.player, .night .player {
+  --stage-surface: #162b24;
+  --stage-ink: #fff1d8;
+  --stage-muted: #bbccb9;
+  --stage-rule: #40564a;
+  --stage-padding: clamp(20px, 3.8vw, 44px);
+  padding: 0;
+  overflow: hidden;
+  color: var(--stage-ink);
+  background: var(--stage-surface);
+  border-radius: 10px;
+  box-shadow: 0 20px 45px #172d2520;
+}
+.night .player { box-shadow: 0 20px 45px #0004; }
+.stage {
+  display: grid;
+  align-content: space-between;
+  min-height: 345px;
+  padding: 25px var(--stage-padding) 24px;
+  background:
+    linear-gradient(90deg, #142820 12%, #142820 34%, #142820a6 53%, #101b1655 73%, #101b1680 100%),
+    url('./renaissance-stage.jpg') right 44% / 71% auto no-repeat #142820;
+}
+.stage-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.stage-edition, .score-label {
+  margin: 0;
+  color: var(--stage-muted);
+  font: 11px/1.4 var(--mono);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.stage-edition { color: var(--gold); }
+.stage .live {
+  padding: 7px 9px;
+  border: 1px solid #e3b56066;
+  border-radius: 5px;
+  background: #162b24e6;
+  color: var(--stage-ink);
+  font-size: 10px;
+  letter-spacing: .08em;
+}
+.stage-set { min-width: 0; width: min(54%, 540px); padding: 24px 0 12px; }
+.stage .track-name {
+  margin: 0;
+  max-width: 15ch;
+  color: var(--stage-ink);
+  font: 400 clamp(42px, 6.7vw, 79px)/.98 Georgia, 'Times New Roman', serif;
+  letter-spacing: -.047em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.stage .track-info {
+  margin: 13px 0 0;
+  color: var(--stage-muted);
+  font: 12px/1.55 var(--mono);
+  overflow-wrap: anywhere;
+}
+#player .stage .transport { justify-content: flex-start; gap: 8px; padding: 14px 0 2px; }
+#player .stage .transport-left { width: auto; flex-wrap: wrap; gap: 8px; }
+#player .play { min-height: 46px; }
+#player .quiet-button, #player .icon-button { min-height: 40px; }
+#player .icon-button { width: 40px; border: 1px solid #698071; }
+#player .icon-button:hover { border-color: var(--gold); }
+.live-score {
+  display: grid;
+  grid-template-columns: minmax(112px, .75fr) minmax(0, 4fr);
+  align-items: stretch;
+  gap: 20px;
+  padding: 21px var(--stage-padding) 17px;
+  border-top: 1px solid var(--stage-rule);
+}
+.score-current { display: grid; align-content: center; gap: 7px; border-right: 1px solid var(--stage-rule); padding-right: 10px; }
+.score-current .chord { min-width: 0; font-size: clamp(29px, 4vw, 53px); overflow-wrap: anywhere; }
+.score-heading { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 5px 12px; min-height: 19px; margin-bottom: 7px; }
+.phrase-cue { color: var(--gold); font: 11px/1.2 var(--mono); }
+.chord-trail {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.chord-trail li {
+  display: grid;
+  place-items: center;
+  min-height: 37px;
+  overflow-wrap: anywhere;
+  padding: 3px;
+  border: 1px solid var(--stage-rule);
+  border-radius: 4px;
+  color: var(--stage-ink);
+  background: #20392f;
+  font: 400 clamp(12px, 1.42vw, 17px)/1.1 Georgia, 'Times New Roman', serif;
+}
+.chord-trail li[aria-hidden="true"] { color: #819589; background: transparent; }
+.chord-trail li[aria-current="true"] { border-color: var(--gold); background: var(--gold); color: #19291f; }
+#player .session { margin-inline: var(--stage-padding); padding: 13px 0; border-color: var(--stage-rule); color: var(--stage-muted); font-size: 10px; }
+.session-right { display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 700px) {
+  .stage {
+    min-height: 300px;
+    background:
+      linear-gradient(90deg, #142820f8 0%, #142820e6 20%, #1428209c 56%, #101b1670 100%),
+      url('./renaissance-stage.jpg') center 44% / cover no-repeat #142820;
+  }
+  .stage-set { width: min(87%, 450px); }
+  .live-score { grid-template-columns: minmax(96px, .8fr) minmax(0, 3fr); gap: 12px; }
+  .chord-trail { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .chord-trail li { min-height: 29px; }
+}
+@media (max-width: 480px) {
+  .player, .night .player { --stage-padding: 16px; }
+  .stage { min-height: 265px; padding-block: 16px; }
+  .stage .live { font-size: 9px; }
+  .stage-set { padding-top: 20px; }
+  .stage .track-name { font-size: clamp(34px, 10vw, 49px); }
+  .stage .track-info { font-size: 11px; }
+  #player .stage .transport-left { column-gap: 6px; }
+  #player .play { min-width: auto; min-height: 42px; padding-inline: 10px; gap: 5px; }
+  #player .quiet-button { padding-inline: 7px; gap: 4px; }
+  #player .icon-button { width: 34px; }
+  .live-score { padding-block: 15px 12px; }
+  .score-label, #player .session { font-size: 9px; }
+  .score-current .chord { font-size: 28px; }
+  .phrase-cue { font-size: 10px; }
+}

@@ -13,7 +13,8 @@
 <link rel="stylesheet" href="./jazz.css?v=6">
 <link rel="stylesheet" href="./jazz-radio.css">
 <link rel="stylesheet" href="./jazz-beatmap.css?v=6">
-<link rel="stylesheet" href="./jazz-controls.css">
+<link rel="stylesheet" href="./jazz-controls.css?v=2">
+<link rel="stylesheet" href="./jazz-stage.css">
 </head>
 <body>
 <header class="masthead">
@@ -22,9 +23,29 @@
 </header>
 <main>
   <section class="player" id="player" aria-label="Jazz player">
-    <div class="now-row"><div class="now-meta"><span id="chord" class="chord" aria-label="Current chord">B♭maj9</span><div><p class="track-name" id="track-name">Velvet swing</p><div class="track-info" id="track-info">Piano, upright bass &amp; drums</div></div></div><div class="live"><span class="small-dot"></span><span id="live-label">TAKE A SEAT</span></div></div>
-    <div class="transport"><div class="transport-left"><button type="button" class="play" id="play"><svg id="play-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5 2.7L17 10 5 17.3Z"/></svg><span id="play-text">Play jazz</span></button><button type="button" class="quiet-button" id="stop" aria-label="Stop jazz"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx=".8"/></svg>Stop</button><button type="button" class="quiet-button" id="new-set" title="Start a fresh improvisation on the next bar"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M12.9 5A5.4 5.4 0 102 10M13 1.8v3.6H9.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>New set</button></div><button type="button" class="icon-button" id="mute" aria-label="Mute jazz" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 7h3l4-4v14l-4-4H3ZM13 7c2 1.5 2 4.5 0 6m3-9c4 3 4 9 0 12" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></button></div>
-    <div class="session"><div class="session-left"><span class="beat-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="position">THE ROOM IS YOURS</span></div><time id="elapsed" aria-label="Playback time">00:00</time><div class="signal-wrap"><span>LOCAL / STEREO</span><meter id="signal" min="0" max="1" value="0" aria-label="Audio output level"></meter></div></div>
+    <div class="stage">
+      <div class="stage-top"><p class="stage-edition">Renaissance sessions</p><div class="live"><span class="small-dot" aria-hidden="true"></span><span id="live-label">TAKE A SEAT</span></div></div>
+      <div class="stage-set">
+        <h2 class="track-name" id="track-name">Velvet swing</h2>
+        <p class="track-info" id="track-info">Piano, upright bass &amp; drums</p>
+      </div>
+      <div class="transport">
+        <div class="transport-left">
+          <button type="button" class="play" id="play"><svg id="play-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5 2.7L17 10 5 17.3Z"/></svg><span id="play-text">Play jazz</span></button>
+          <button type="button" class="quiet-button" id="stop" aria-label="Stop jazz"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx=".8"/></svg>Stop</button>
+          <button type="button" class="quiet-button" id="new-set" title="Start a fresh improvisation on the next bar"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M12.9 5A5.4 5.4 0 102 10M13 1.8v3.6H9.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>New set</button>
+        </div>
+        <button type="button" class="icon-button" id="mute" aria-label="Mute jazz" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 7h3l4-4v14l-4-4H3ZM13 7c2 1.5 2 4.5 0 6m3-9c4 3 4 9 0 12" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></button>
+      </div>
+    </div>
+    <div class="live-score">
+      <div class="score-current"><span class="score-label">Current chord</span><span id="chord" class="chord">—</span></div>
+      <div class="score-history">
+        <div class="score-heading"><span class="score-label" id="score-label">Recent chords</span><span class="phrase-cue" id="phrase-cue" hidden></span></div>
+        <ol id="chord-trail" class="chord-trail" aria-labelledby="score-label" role="list"></ol>
+      </div>
+    </div>
+    <div class="session"><div class="session-left"><span class="beat-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="position">THE ROOM IS YOURS</span></div><div class="session-right"><time id="elapsed" aria-label="Playback time">00:00</time><meter id="signal" min="0" max="1" value="0" aria-label="Audio output level"></meter></div></div>
   </section>
   <p class="notice" id="status" role="status" aria-live="polite">Press Play jazz to start.</p>
   <div class="groove-actions">
@@ -42,7 +63,6 @@
   <section id="chord-library" class="groove-shelf" aria-label="Saved grooves" hidden>
     <details>
       <summary>Saved grooves</summary>
-      <p id="chord-trail" class="chord-trail" aria-label="Recent chords"></p>
       <p id="library-status" role="status"></p>
       <div id="saved-chords"></div>
     </details>
@@ -134,6 +154,6 @@
   </section>
 </main>
 <footer><p>MADE FOR THE DOODLEVERSE.<br>Sound made here, on your device. <a href="https://github.com/moswald14/doodle-jazz">Source code</a></p><details><summary>Keeping the room open ↗</summary><p>Press Play once, then switch windows or minimize the browser. Keep this page open and your computer awake. Closing it or putting the computer to sleep stops the music. If the browser interrupts playback, press Resume jazz.</p><p>The trio writes and plays new phrases as it goes. Piano, plucked bass and percussion are synthesized locally. The instruments run in your browser without a music stream. Your sound settings stay in this browser.</p><p>Keyboard: Space to play or pause. M to mute. N for a new set. Use Chrome or Edge on a computer for background listening.</p></details></footer>
-<script type="module" src="./jazz-player.mjs?v=10"></script>
+<script type="module" src="./jazz-player.mjs?v=11"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { DJ_NOTES, DJ_STYLES, DJRandom, djClamp, djMakeBank } from './jazz-core.mjs?v=7';
+import { DJ_NOTES, DJ_STYLES, DJRandom, djClamp, djMakeBank } from './jazz-core.mjs?v=8';
 import { JAZZ_SHUFFLE_FIELDS, djShuffleSettings, djTimeSeed } from './jazz-settings.mjs?v=2';
 import { createJazzCastUI } from './jazz-cast.mjs';
 import { createJazzBandUI } from './jazz-band-ui.mjs?v=5';
@@ -16,6 +16,8 @@ import { tickAt } from './core.mjs';
 (() => {
   const $ = id => document.getElementById(id), storageKey = 'doodle-jazz-browser-v1';
   const parts = ['piano', 'bass', 'drums'];
+  const pianoPhrases = { call: 'Piano call', repeat: 'Piano repeats', answer: 'Piano reply', cadence: 'Piano cadence' };
+  const chordCells = Array.from({ length: 8 }, () => $('chord-trail').appendChild(document.createElement('li')));
   const defaults = { ...JAZZ_DEFAULT_SETTINGS, volume: 45, muted: false, night: false, neverStop: false,
     voice: false, trackMutes: { piano: false, bass: false, drums: false } };
   const prefs = { ...defaults, trackMutes: { ...defaults.trackMutes } };
@@ -249,7 +251,13 @@ import { tickAt } from './core.mjs';
     const haveChord = state === 'playing' && chordHistory.length > 0;
     $('dig-this').disabled = !haveChord || chordHistory.length < 5 || capturePending;
     $('chord-receipt').disabled = !haveChord;
-    $('chord-trail').textContent = chordHistory.map(value => value.chord).join(' · ');
+    const recent = lastInfo?.beatOnly ? [] : chordHistory;
+    for (const [index, cell] of chordCells.entries()) {
+      const chord = recent[index]?.chord;
+      cell.textContent = chord ?? '—';
+      if (chord) cell.removeAttribute('aria-hidden'); else cell.setAttribute('aria-hidden', 'true');
+      if (chord && index === recent.length - 1) cell.setAttribute('aria-current', 'true'); else cell.removeAttribute('aria-current');
+    }
   }
   async function keepPassage({ chords, groove, samples, sampleRate }) {
     const receipt = chordReceipt(chords, sampleRate);
@@ -328,7 +336,8 @@ import { tickAt } from './core.mjs';
     if (!context) {
       $('track-name').textContent = DJ_STYLES[prefs.style].name;
       $('track-info').textContent = 'Piano, upright bass & drums';
-      $('chord').textContent = DJ_NOTES[DJ_STYLES[prefs.style].tonic] + (prefs.style === 'bossa' ? 'm9' : prefs.style === 'blues' ? '9' : 'maj9');
+      $('chord').textContent = '—';
+      $('phrase-cue').hidden = true;
     }
   }
   function sendLevels() {
@@ -425,9 +434,13 @@ import { tickAt } from './core.mjs';
       notice('The trio is finding a new way. Stay awhile.');
     }
     $('chord').textContent = info.beatOnly ? 'BEAT' : info.chord;
-    $('track-name').textContent = info.namedTitle || DJ_STYLES[info.style].name + ' · ' + info.key;
+    $('track-name').textContent = info.namedTitle || DJ_STYLES[info.style].name;
+    const cue = $('phrase-cue');
+    cue.textContent = info.beatOnly ? 'Drum break' : info.lead === 'bass' ? 'Bass reply' : pianoPhrases[info.phraseRole];
+    cue.hidden = false;
     const beatLabel = info.beatmapName ? ` · ${info.beatmapName} ${info.beatmapFinished ? 'finished' : `M${info.beatmapMeasure}`}` : '';
-    $('track-info').textContent = (info.fromFavorite ? 'Saved progression · ' : '') + info.phase + ' / ' + info.tempo + ' BPM' + beatLabel;
+    const keyLabel = info.beatOnly ? '' : info.key + ' · ';
+    $('track-info').textContent = (info.fromFavorite ? 'Saved progression · ' : '') + keyLabel + info.tempo + ' BPM' + beatLabel;
     $('position').textContent = 'BAR ' + info.bar + '/' + info.bars + ' · CHORUS ' + info.chorus;
     const s = Math.floor(info.seconds), h = Math.floor(s / 3600);
     $('elapsed').textContent = (h ? h + ':' : '') + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
@@ -464,7 +477,7 @@ import { tickAt } from './core.mjs';
       await ctx.resume();
       if (token !== sessionToken) return;
       if (!ctx.audioWorklet) throw new Error('Open the HTTPS address for Doodle Jazz, then press Play.');
-      await ctx.audioWorklet.addModule(new URL('./jazz-worklet.mjs?v=7', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./jazz-worklet.mjs?v=8', import.meta.url));
       if (token !== sessionToken) return;
       if (!bank && parts.some(part => assignments[part])) {
         try { bank = await prepareBank(assignments); }

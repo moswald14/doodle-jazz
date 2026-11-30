@@ -2,7 +2,7 @@
 
 [Listen to Doodle Jazz](https://moswald14.github.io/doodle-jazz/).
 
-Doodle Jazz plays original jazz in your browser. The live groove and beatMAP are at the top. **Controls** at the bottom groups genre, arrangement, player voices, tempo, and mix.
+Doodle Jazz plays original jazz in your browser. In the Renaissance sessions, the upright bass answers the piano and the player highlights the current chord within the eight most recent changes. The live groove and beatMAP are at the top. **Controls** at the bottom groups genre, arrangement, player voices, tempo, and mix.
 
 **I dig this!** saves eight chords, their recording, and the beatMAP that was playing when you clicked. Open **Saved grooves** to hear the original recording, download the editable beatMAP, or choose **Play with band** to hear the saved chord sequence with its drums again. **Bring back saved grooves** lets the band reuse recent rhythms when it recalls liked progressions.
 

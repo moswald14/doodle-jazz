@@ -24,12 +24,11 @@ main { padding-top: 12px; }
 .groove-shelf details, .jazz-playback-options { max-width: none; text-align: left; }
 .groove-shelf details + details { border-top: 1px solid var(--line); }
 .groove-shelf summary, .jazz-playback-options summary { padding: 10px 0; color: var(--ink); font-size: 13px; font-weight: 600; }
-.groove-shelf #library-status:empty, .groove-shelf .chord-trail:empty { display: none; }
+.groove-shelf #library-status:empty { display: none; }
 .groove-shelf #saved-chords article { padding: 12px 0; }
 .groove-shelf #saved-chords .jazz-tool-actions { flex-wrap: wrap; gap: 6px; }
 .groove-shelf #saved-chords button { margin: 0; }
 .groove-shelf .saved-passage h3 { font: 17px Georgia, serif; }
-.groove-shelf .chord-trail { font: 14px/1.6 Georgia, serif; color: var(--ink); overflow-wrap: anywhere; }
 .chain-connection form { padding: 4px 0; }
 .chain-connection label { display: block; margin-bottom: 6px; font-size: 12px; }
 .chain-connection form > div { display: flex; gap: 7px; }

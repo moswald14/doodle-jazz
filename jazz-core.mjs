@@ -159,14 +159,15 @@ function djMakeBank(rate = 24000) {
 
 class DJComposer {
   constructor(config = {}) {
-    this.rng = new DJRandom(config.seed || 7);
+    const seed = config.seed || 7;
+    this.rng = new DJRandom(seed);
     this.config = { style: 'swing', tempo: 112, swing: 0.64, ...config, ...validateJazzArrangement(config),
       favoriteProgressions: Object.hasOwn(config, 'favoriteProgressions') ? djValidateFavoriteProgressions(config.favoriteProgressions) : [] };
     this.pending = null;
     this.barIndex = 0; this.chordIndex = 0;
     this.bar = 0; this.chorus = 0; this.set = 1; this.lastMelody = 72; this.lastBass = 41;
     this.tonic = this.config.keyRoot === 'auto' ? DJ_STYLES[this.config.style].tonic : this.config.keyRoot;
-    this.motif = [...DJ_MOTIFS[0]];
+    this.motif = [...DJ_MOTIFS[(seed >>> 0) % DJ_MOTIFS.length]];
     this.phrase = null; this.lastVoicing = [];
     this.favorite = null;
     this.recallNext = true;
@@ -319,13 +320,24 @@ class DJComposer {
         voicing.forEach((note, i) => add('piano', note, beat, duration, level * [0.88, 1, 0.8][i], 'piano', i * 0.003));
       }
     }
-    // A walking line approaches each following harmony; bossa uses a two-feel.
+    // The bass keeps the root on beat one, then echoes the piano's call on the answer bar.
+    const bassReply = phraseRole === 'answer' ? this.phrase.callNotes.filter(hit => hit.beat > 0) : [];
     const bassPattern = style === 'cool' || style === 'modal' ? [0, 2] : style === 'latin' ? [0, 1.5, 2.5, 3.5] :
       style === 'funk' ? [0, 0.75, 1.5, 2.75, 3.5] : bossa ? [0, 1.5, 2, 3.5] : [0, 1, 2, 3];
-    const bassBeats = expand(bassPattern);
+    const bassBeats = bassReply.length ? [0, ...bassReply.map(hit => hit.beat)] : expand(bassPattern);
     bassBeats.forEach((beat, i) => {
       const step = i % bassPattern.length;
       const c = at(beat), intervals = DJ_CHORDS[c.quality];
+      const echo = bassReply[i - 1];
+      if (echo) {
+        const target = djClamp(echo.note - 19, 43, 59);
+        const notes = intervals.map(tone => this.nearestPitch(c.root + tone, target, 43, 59));
+        const note = notes.reduce((nearest, candidate) => Math.abs(candidate - target) < Math.abs(nearest - target) ? candidate : nearest);
+        const span = (bassBeats[i + 1] ?? meter) - beat;
+        this.lastBass = note;
+        add('bass', note, beat, Math.min(.7, span * .85), .73);
+        return;
+      }
       let pc = c.root;
       if (style === 'modal') pc += i ? 7 : 0;
       else if (style === 'cool') pc += i ? intervals[2] : 0;
@@ -338,14 +350,16 @@ class DJComposer {
       let note = this.nearestPitch(pc, i === 0 ? 38 : this.lastBass, 33, 52);
       if (i === 0 && note > 45) note -= 12;
       this.lastBass = note;
-      const length = style === 'cool' || style === 'modal' ? 1.7 : style === 'funk' ? 0.45 : bossa ? 1.12 : 0.9;
+      const length = bassReply.length ? Math.min(.65, bassBeats[1] * .85) :
+        style === 'cool' || style === 'modal' ? 1.7 : style === 'funk' ? 0.45 : bossa ? 1.12 : 0.9;
       add('bass', note, beat, length, [0.76, 0.58, 0.68, 0.56, 0.64][i % 5]);
     });
     // Four related bars: call, repeat its rhythm with a new ending, answer in
     // another direction/register, then a guide-tone cadence and real silence.
     // The motif remains recognizable during the solo and sparse choruses too.
     let leadBeats = [...this.phrase.rhythm];
-    if (phraseRole === 'answer') leadBeats = [...callRhythms[(callRhythms.findIndex(r => r.every((b, i) => b === leadBeats[i])) + 1) % callRhythms.length]];
+    if (phraseRole === 'answer') leadBeats = bassReply.length ? [] :
+      [...callRhythms[(callRhythms.findIndex(r => r.every((b, i) => b === leadBeats[i])) + 1) % callRhythms.length]];
     if (phraseRole === 'cadence') leadBeats = leadBeats.filter(b => b <= 1.5).slice(0, 2);
     else if (this.chorus % 4 === 2) leadBeats = leadBeats.slice(0, 3);
     if (meter !== 4) leadBeats = [...new Set(leadBeats.map(beat => Math.round(beat * meter) / 4).filter(beat => beat < meter))];
@@ -358,14 +372,14 @@ class DJComposer {
         style === 'modal' ? [0, 2, 3, 5, 7, 9, 10] : style === 'funk' ? [0, 3, 5, 7, 10] : intervals;
       let choices = tones.map(t => this.nearestPitch(c.root + t, target, 60, 84));
       if (phraseRole === 'repeat' && last) {
-        const endings = choices.filter(note => note !== this.phrase.callNotes[i]);
+        const endings = choices.filter(note => note !== this.phrase.callNotes[i]?.note);
         if (endings.length) choices = endings;
       }
       let note = choices.sort((a, b) => Math.abs(a - target) - Math.abs(b - target) || a - b)[0];
       if (style === 'bebop' && !last && i % 2 === 1) {
         note = Math.min(84, this.nearestPitch(c.root + intervals[1], target, 60, 83) + 1);
       }
-      if (phraseRole === 'call') this.phrase.callNotes[i] = note;
+      if (phraseRole === 'call') this.phrase.callNotes[i] = { beat, note };
       this.lastMelody = note;
       let energy = [0.94, 1, 0.72, 0.9][this.chorus % 4];
       if (style === 'cool') energy *= 0.72;
@@ -410,6 +424,7 @@ class DJComposer {
       beatOnly: this.config.beatOnly, keyRoot: this.config.keyRoot, favorLikes: this.config.favorLikes, tonic: this.tonic,
       fromFavorite: this.favorite !== null,
       phase: phase + ' · ' + phraseRole, phraseRole,
+      lead: this.config.beatOnly ? 'drums' : bassReply.length ? 'bass' : 'piano',
       key: DJ_NOTES[this.tonic] + (style === 'modal' ? ' Dorian' : genre.mode === 'minor' ? ' minor' : ' major'), bar: this.bar + 1, bars: chart.length,
       chorus: this.chorus + 1, set: this.set,
       barIndex: this.barIndex++,
@@ -497,8 +512,12 @@ class DJRenderer {
     }
     if (typeof data.nameSnapshot === 'string' && /^[a-z0-9-]{1,64}$/i.test(data.nameSnapshot)) {
       let context = null;
-      if (this.info) try { context = validateJazzContext({ ...this.info,
-        motif: this.events.filter(e => e.role === 'melody').map(e => e.note).slice(0, 8) }); } catch {}
+      if (this.info) try {
+        const lead = this.info.lead === 'bass'
+          ? this.events.filter(event => event.role === 'bass' && event.beat > 0)
+          : this.events.filter(event => event.role === 'melody');
+        context = validateJazzContext({ ...this.info, motif: lead.slice(0, 8).map(event => event.note) });
+      } catch {}
       this.notify({ nameSnapshot: data.nameSnapshot, context, error: context ? null : 'NOT_READY' });
     }
     if (data.jazzPart) {
