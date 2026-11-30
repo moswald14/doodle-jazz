@@ -3,7 +3,60 @@ import { DJ_GENRES as DJ_STYLES, genreMeter } from './jazz-genres.mjs?v=2';
 import { validateJazzArrangement } from './jazz-radio-contract.mjs?v=3';
 
 const styles = Object.freeze(Object.keys(DJ_STYLES));
-export const JAZZ_SHUFFLE_FIELDS = Object.freeze(['style', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']);
+export const JAZZ_OPENING_MIX_FIELDS = Object.freeze(['style', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']);
+const partStyleFields = ['pianoStyle', 'bassStyle', 'beatPattern'];
+export const JAZZ_SHUFFLE_FIELDS = Object.freeze([...JAZZ_OPENING_MIX_FIELDS, 'beatsPerBar', ...partStyleFields]);
+
+// Piano, bass, drums. Keep at least one part in the band's style. Straight
+// grooves share a subdivision, and a dance keeps its pulse in the rhythm section
+// or in the comping even when another player borrows from a neighboring style.
+const trios = {
+  swing: [
+    ['cool', 'swing', 'bebop'], ['bebop', 'manouche', 'swing'],
+    ['swing', 'modal', 'cool'], ['blues', 'swing', 'secondline']
+  ],
+  blues: [
+    ['cool', 'blues', 'swing'], ['blues', 'modal', 'cool'], ['blues', 'swing', 'secondline']
+  ],
+  bossa: [
+    ['bossa', 'latin', 'bossa'], ['latin', 'bossa', 'bossa'], ['bossa', 'bossa', 'funk']
+  ],
+  bebop: [
+    ['bebop', 'swing', 'cool'], ['swing', 'manouche', 'bebop'], ['cool', 'bebop', 'swing']
+  ],
+  cool: [
+    ['cool', 'modal', 'swing'], ['modal', 'cool', 'cool'], ['blues', 'swing', 'cool']
+  ],
+  modal: [
+    ['cool', 'modal', 'cool'], ['modal', 'manouche', 'swing'], ['bebop', 'cool', 'modal']
+  ],
+  latin: [
+    ['latin', 'bossa', 'latin'], ['bossa', 'latin', 'latin'], ['latin', 'latin', 'bossa']
+  ],
+  funk: [
+    ['funk', 'bossa', 'funk'], ['bossa', 'funk', 'funk'], ['funk', 'funk', 'bossa']
+  ],
+  polka: [
+    ['polka', 'polka', 'bossa'], ['polka', 'bossa', 'polka'], ['bossa', 'polka', 'polka']
+  ],
+  waltz: [
+    ['cool', 'waltz', 'waltz'], ['waltz', 'modal', 'waltz'], ['waltz', 'waltz', 'cool']
+  ],
+  secondline: [
+    ['blues', 'swing', 'secondline'], ['secondline', 'modal', 'swing'], ['swing', 'secondline', 'cool']
+  ],
+  manouche: [
+    ['manouche', 'swing', 'bebop'], ['swing', 'manouche', 'cool'], ['bebop', 'manouche', 'swing']
+  ]
+};
+
+function mixInstruments(style, previous, random) {
+  const playing = partStyleFields.map(field => previous[field] === 'genre' || !previous[field] ? previous.style : previous[field]);
+  const choices = trios[style].filter(parts => parts.some((genre, index) => genre !== playing[index]));
+  const chosen = choices[Math.floor(random() * choices.length)];
+  return Object.fromEntries(partStyleFields.map((field, index) => [field, chosen[index] === style ? 'genre' : chosen[index]]));
+}
+
 const families = Object.freeze([
   Object.freeze({ name: 'Mellow', ending: 'room', tempo: -18, spread: 6, swing: 3, room: 53, piano: 78, bass: 84, drums: 45 }),
   Object.freeze({ name: 'Warm', ending: 'trio', tempo: 0, spread: 6, swing: 0, room: 35, piano: 84, bass: 86, drums: 60 }),
@@ -31,8 +84,8 @@ function seededRandom(seed) {
 /**
  * Make one coherent musical choice in the player's UI units. Swing is a whole
  * percentage (50 is straight); room and instrument levels are whole percentages.
- * Returns the shuffled controls, the arrangement and a short label. The meter
- * follows the genre unless the listener has chosen a different one.
+ * Returns a coordinated trio, the mixer settings and a short label. The meter
+ * follows the band genre unless the listener has chosen a different one.
  */
 export function djShuffleSettings(current, seed) {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
@@ -70,12 +123,13 @@ export function djShuffleSettings(current, seed) {
     bass,
     drums,
     ...arrangement,
+    ...mixInstruments(style, previous, random),
     label: `${family.name} ${preset.label.toLowerCase()} ${family.ending}`
   };
 
   // Even a repeated seed should make a new audible choice when the listener
   // feeds the previous result back in. A one-BPM step preserves the same family.
-  if (JAZZ_SHUFFLE_FIELDS.every(key => previous[key] === settings[key])) {
+  if (JAZZ_OPENING_MIX_FIELDS.every(key => previous[key] === settings[key])) {
     settings.tempo += settings.tempo < highTempo ? 1 : -1;
   }
   return settings;

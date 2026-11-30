@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { djSuggestKey } from './jazz-settings.mjs?v=4';
+import { djSuggestKey } from './jazz-settings.mjs?v=5';
 import { listJazzDotVoices } from './jazz-dot-voices.mjs';
 import { JAZZ_PART_GENRES, JAZZ_METERS, JAZZ_PHRASE_BARS } from './jazz-radio-contract.mjs?v=3';
 

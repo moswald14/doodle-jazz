@@ -10,6 +10,8 @@ Polka plays in two with accordion-style reeds and alternating bass. Jazz waltz s
 
 Under **Genre**, pick a style independently for piano, bass, or drums, or choose **Follow band**. The band genre sets the chord chart and suggested meter. The parts share the same chords, key, tempo, and beats per bar. Changes take effect on the next bar and travel with saved stations and copied links.
 
+**Shuffle the trio** pairs compatible genres for the three players, such as cool-jazz piano over a swing bass line and bebop drums. The mix joins at the next phrase. **Undo** restores the previous choices. An active saved beatMAP takes priority over the drummer's genre.
+
 Each genre has its own stage artwork. Under **Controls → Stations**, enter a name and choose **Save current station** to reopen the setup later in the same browser. In **Share**, **Copy settings link** shares the controls in a short code made from letters and numbers. Existing settings links still work. **Copy station link** shares the controls, opening seed, and up to 32 learned chord progressions with their play weights. Its code includes a SHA-256 checksum and enough data to recreate those choices in a fresh browser. Stations use the built-in sounds. Saved grooves and imported voices have their own file exports.
 
 **Live sheet music** writes the piano, bass, drums, and chord symbols as each measure plays. The cursor follows the current beat. Turn off **Follow live** to read a recent measure, or choose **Print score + tabs** to print or save the latest four as a PDF. The notation writes the rhythms on a sixteenth-note grid with a swing marking where appropriate. [Notation licenses](vendor/)

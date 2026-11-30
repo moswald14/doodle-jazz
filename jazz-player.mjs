@@ -2,11 +2,11 @@
 import { DJ_NOTES, DJ_STYLES, DJRandom, djClamp, djMakeBank } from './jazz-core.mjs?v=12';
 import { genreMeter } from './jazz-genres.mjs?v=2';
 import { loadJazzRecordings } from './jazz-acoustic.mjs?v=2';
-import { JAZZ_SHUFFLE_FIELDS, djShuffleSettings, djTimeSeed } from './jazz-settings.mjs?v=4';
+import { JAZZ_OPENING_MIX_FIELDS, JAZZ_SHUFFLE_FIELDS, djShuffleSettings, djTimeSeed } from './jazz-settings.mjs?v=5';
 import { makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=4';
 import { makeJazzStationLink, readJazzStationLink } from './jazz-station-link.mjs?v=3';
 import { createJazzStations } from './jazz-stations.mjs?v=3';
-import { createJazzBandUI } from './jazz-band-ui.mjs?v=10';
+import { createJazzBandUI } from './jazz-band-ui.mjs?v=11';
 import { createJazzSheetMusic } from './jazz-sheet-music.mjs?v=4';
 import { parseJazzDotVoice } from './jazz-dot-voices.mjs';
 import { JAZZ_DEFAULT_SETTINGS, validateJazzArrangement } from './jazz-radio-contract.mjs?v=3';
@@ -433,7 +433,7 @@ void (async () => {
     document.querySelectorAll('.beat-dots i').forEach((e, i) => e.classList.toggle('active', state === 'playing' && i === info.beat));
   }
   function applyOpeningMix(seed) {
-    const fields = JAZZ_SHUFFLE_FIELDS.filter(field => !openingOverrides.has(field));
+    const fields = JAZZ_OPENING_MIX_FIELDS.filter(field => !openingOverrides.has(field));
     if (!fields.length) return;
     const settings = djShuffleSettings({}, seed);
     const useGenreMeter = !openingOverrides.has('beatsPerBar') && prefs.beatsPerBar === genreMeter(prefs.style);
@@ -571,21 +571,25 @@ void (async () => {
     else notice('A fresh improvisation is ready. Press Play jazz.');
   }
   $('new-set').addEventListener('click', newSet);
-  const shuffleFields = [...JAZZ_SHUFFLE_FIELDS, 'beatsPerBar'];
-  const musicalSettings = () => Object.fromEntries(shuffleFields.map(key => [key, prefs[key]]));
+  const musicalSettings = () => Object.fromEntries(JAZZ_SHUFFLE_FIELDS.map(key => [key, prefs[key]]));
   function queueScene(label, change = {}) {
     const levels = Object.fromEntries(parts.map(role => [role, prefs.trackMutes[role] ? 0 : prefs[role] / 100]));
     pendingShuffle = crypto.randomUUID();
-    const composition = { style: prefs.style, tempo: prefs.tempo, swing: prefs.swing / 100, beatsPerBar: prefs.beatsPerBar, ...change };
+    const { style, tempo, swing, beatsPerBar, pianoStyle, bassStyle, beatPattern } = prefs;
+    const composition = { style, tempo, swing: swing / 100, beatsPerBar, pianoStyle, bassStyle, beatPattern, ...change };
     node.port.postMessage({ scene: { id: pendingShuffle, composition, levels } });
     notice(label + ' will join at the end of this phrase.');
   }
   function applySettings(settings, label) {
-    for (const key of shuffleFields) prefs[key] = settings[key];
-    paintPrefs(); save(); $('shuffle-info').textContent = label + ' · ' + prefs.tempo + ' BPM';
+    for (const key of JAZZ_SHUFFLE_FIELDS) prefs[key] = settings[key];
+    paintPrefs(); save();
+    const genreName = choice => DJ_STYLES[choice === 'genre' ? prefs.style : choice].label;
+    const drums = getStation().beatmap ? 'Saved beatMAP' : genreName(prefs.beatPattern);
+    $('shuffle-info').textContent = [label, prefs.tempo + ' BPM', 'Piano ' + genreName(prefs.pianoStyle),
+      'Bass ' + genreName(prefs.bassStyle), 'Drums ' + drums].join(' · ');
     if (node) queueScene(label);
     else {
-      for (const key of shuffleFields) openingOverrides.add(key);
+      for (const key of JAZZ_SHUFFLE_FIELDS) openingOverrides.add(key);
       notice(label + ' is ready. Press Play jazz.');
     }
   }
