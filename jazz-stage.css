@@ -11,6 +11,14 @@
   border-radius: 10px;
   box-shadow: 0 20px 45px #172d2520;
 }
+.player { --stage-image: url('./genre-art/swing.jpg'); }
+.player[data-genre="blues"] { --stage-image: url('./genre-art/blues.jpg'); }
+.player[data-genre="bossa"] { --stage-image: url('./genre-art/bossa.jpg'); }
+.player[data-genre="bebop"] { --stage-image: url('./genre-art/bebop.jpg'); }
+.player[data-genre="cool"] { --stage-image: url('./genre-art/cool.jpg'); }
+.player[data-genre="modal"] { --stage-image: url('./genre-art/modal.jpg'); }
+.player[data-genre="latin"] { --stage-image: url('./genre-art/latin.jpg'); }
+.player[data-genre="funk"] { --stage-image: url('./genre-art/funk.jpg'); }
 .night .player { box-shadow: 0 20px 45px #0004; }
 .stage {
   display: grid;
@@ -19,7 +27,7 @@
   padding: 25px var(--stage-padding) 24px;
   background:
     linear-gradient(90deg, #142820 12%, #142820 34%, #142820a6 53%, #101b1655 73%, #101b1680 100%),
-    url('./renaissance-stage.jpg') right 44% / 71% auto no-repeat #142820;
+    var(--stage-image) right 44% / 71% auto no-repeat #142820;
 }
 .stage-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .stage-edition, .score-label {
@@ -103,7 +111,7 @@
     min-height: 300px;
     background:
       linear-gradient(90deg, #142820f8 0%, #142820e6 20%, #1428209c 56%, #101b1670 100%),
-      url('./renaissance-stage.jpg') center 44% / cover no-repeat #142820;
+      var(--stage-image) center 44% / cover no-repeat #142820;
   }
   .stage-set { width: min(87%, 450px); }
   .live-score { grid-template-columns: minmax(96px, .8fr) minmax(0, 3fr); gap: 12px; }

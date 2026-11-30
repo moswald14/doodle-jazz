@@ -2,10 +2,11 @@
 import { DJ_NOTES, DJ_STYLES, DJRandom, djClamp, djMakeBank } from './jazz-core.mjs?v=9';
 import { loadJazzRecordings } from './jazz-acoustic.mjs';
 import { JAZZ_SHUFFLE_FIELDS, djShuffleSettings, djTimeSeed } from './jazz-settings.mjs?v=2';
+import { makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs';
 import { createJazzCastUI } from './jazz-cast.mjs';
 import { createJazzBandUI } from './jazz-band-ui.mjs?v=6';
 import { createJazzNamingUI } from './jazz-name-ui.mjs?v=4';
-import { createJazzBeatmapUI } from './jazz-beatmap-ui.mjs?v=9';
+import { createJazzBeatmapUI } from './jazz-beatmap-ui.mjs?v=10';
 import { parseJazzDotVoice } from './jazz-dot-voices.mjs';
 import { JAZZ_DEFAULT_SETTINGS, validateJazzArrangement } from './jazz-radio-contract.mjs';
 import { chordReceipt, downloadReceipt, encodeJazzWave, loadLearnedProgressions, loadSavedGroove, readLegacyProgressions, rememberNamedProgression, savePassage, showPassages, syncPassage } from './jazz-library.mjs?v=4';
@@ -30,18 +31,27 @@ import { tickAt } from './core.mjs';
     if (stored && typeof stored === 'object') {
       if (Object.hasOwn(DJ_STYLES, stored.style)) prefs.style = stored.style;
       for (const [id, lo, hi] of [['tempo',55,180],['swing',50,72],['volume',0,100],['room',0,100],['piano',0,100],['bass',0,100],['drums',0,100]]) {
-        if (Number.isFinite(stored[id])) prefs[id] = djClamp(stored[id], lo, hi);
+        if (Number.isFinite(stored[id])) prefs[id] = Math.round(djClamp(stored[id], lo, hi));
       }
       for (const id of ['muted', 'night', 'neverStop', 'voice']) if (typeof stored[id] === 'boolean') prefs[id] = stored[id];
       for (const id of parts) if (typeof stored.trackMutes?.[id] === 'boolean') prefs.trackMutes[id] = stored.trackMutes[id];
       Object.assign(prefs, validateJazzArrangement(stored));
     }
   } catch (_) { /* Playback also works when browser storage is unavailable. */ }
+  let sharedSource, invalidSettingsLink = false;
+  try {
+    const shared = readJazzSettingsLink(location.href);
+    if (shared) {
+      const { drumSource, ...settings } = shared;
+      sharedSource = drumSource;
+      Object.assign(prefs, settings);
+    }
+  } catch { invalidSettingsLink = true; }
   try {
     const stored = JSON.parse(localStorage.getItem('jazz-player-voices'));
     if (stored) for (const part of parts) if (stored[part]) assignments[part] = parseJazzDotVoice(stored[part]);
   } catch {}
-  const save = () => { try { localStorage.setItem(storageKey, JSON.stringify(prefs)); } catch {} };
+  const save = () => { if (!sharedSource) try { localStorage.setItem(storageKey, JSON.stringify(prefs)); } catch {} };
   const openingOverrides = new Set();
   let context = null, node = null, master = null, wet = null, analyser = null, bank = null;
   let recordings = {};
@@ -54,6 +64,7 @@ import { tickAt } from './core.mjs';
   const snapshots = new Map();
   let drumSelection = { beatmap: null, beatmapRevision: 0 }, previewingBeatmap = false;
   const beatmap = createJazzBeatmapUI({
+    sharedSource,
     choose(prepared, revision) {
       const sourceChanged = Boolean(prepared) !== Boolean(drumSelection.beatmap);
       drumSelection = { beatmap: prepared, beatmapRevision: revision };
@@ -342,6 +353,7 @@ import { tickAt } from './core.mjs';
       e.title = e.getAttribute('aria-label'); e.textContent = muted ? '+' : '−';
     });
     if (!context) {
+      $('player').dataset.genre = prefs.style;
       $('track-name').textContent = DJ_STYLES[prefs.style].name;
       $('track-info').textContent = 'Piano, upright bass & drums';
       $('chord').textContent = '—';
@@ -414,6 +426,7 @@ import { tickAt } from './core.mjs';
     naming.receive(info);
     const previouslyPlaying = lastInfo;
     lastInfo = info;
+    if (info.style !== previouslyPlaying?.style) $('player').dataset.genre = info.style;
     if (info.beat === 0 && info.rememberedGrooveId !== previouslyPlaying?.rememberedGrooveId) {
       if (info.rememberedGrooveId) beatmap.remembered(info.beatmapName);
       else if (!info.beatmapName) beatmap.bandPlaying();
@@ -499,7 +512,7 @@ import { tickAt } from './core.mjs';
       if (token !== sessionToken) return;
       recordings = readyRecordings;
       bank ||= djMakeBank();
-      if (!savedGroove) applyOpeningMix(seed);
+      if (!savedGroove && !sharedSource) applyOpeningMix(seed);
       node = new AudioWorkletNode(ctx, 'doodle-jazz', { numberOfInputs: 0, numberOfOutputs: 1,
         outputChannelCount: [2], processorOptions: { bank: playbackBank(), ...drumSelection, grooveMemory, config: {
           ...validateJazzArrangement(prefs), seed, style: prefs.style, tempo: prefs.tempo, swing: prefs.swing / 100, favoriteProgressions
@@ -623,6 +636,25 @@ import { tickAt } from './core.mjs';
     if (!previousSettings) return;
     applySettings(previousSettings, 'Your previous settings'); previousSettings = null; $('undo-shuffle').hidden = true;
   });
+  $('copy-settings').addEventListener('click', async () => {
+    const field = $('settings-link'), status = $('settings-link-status');
+    try {
+      field.value = makeJazzSettingsLink(location.href, prefs, beatmap.source);
+    } catch {
+      status.textContent = 'Could not make a link for these settings.';
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(field.value);
+      field.hidden = true;
+      status.textContent = 'Settings link copied.';
+    } catch {
+      field.hidden = false;
+      field.focus();
+      field.select();
+      status.textContent = 'Copy the selected settings link.';
+    }
+  });
   $('mute').addEventListener('click', () => { prefs.muted = !prefs.muted; masterVolume(); paintPrefs(); save(); });
   $('night').addEventListener('click', () => { prefs.night = !prefs.night; paintPrefs(); save(); });
   for (const id of ['volume', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']) $(id).addEventListener('input', () => {
@@ -673,4 +705,6 @@ import { tickAt } from './core.mjs';
   const initialMemory = loadLearnedProgressions().then(learn, () => {});
   void showPassages(playSavedGroove);
   paintPrefs(); paintState('idle'); requestAnimationFrame(meterTick);
+  if (sharedSource) notice('Shared settings loaded. Press Play jazz to start.');
+  if (invalidSettingsLink) notice('This settings link could not be loaded. Press Play jazz to start with your usual settings.', true);
 })();

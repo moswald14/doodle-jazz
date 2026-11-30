@@ -4,15 +4,15 @@ import { appliedBeatmapKey, compactBeatmapProject, loadBeatmapProjects } from '.
 
 const sourceKey = 'doodle-jazz-drum-source-v1';
 
-export function createJazzBeatmapUI({ choose, preview, isStarted }) {
+export function createJazzBeatmapUI({ choose, preview, isStarted, sharedSource }) {
   const $ = id => document.getElementById(id);
   const panel = $('beatmap-panel');
   const frame = $('beatmap-frame');
   const restore = $('beatmap-restore');
   const label = $('beatmap-status');
   let { draft, applied } = loadBeatmapProjects();
-  let enabled = true;
-  try { enabled = localStorage.getItem(sourceKey) !== 'band'; } catch {}
+  let enabled = sharedSource === 'beatmap';
+  if (!sharedSource) try { enabled = localStorage.getItem(sourceKey) === 'beatmap'; } catch {}
   let generation = 0;
   let queued = null, pending = null, selected = null, failed = false;
   let position = null, night = false, sizeObserver;
@@ -53,7 +53,7 @@ export function createJazzBeatmapUI({ choose, preview, isStarted }) {
   });
   restore.addEventListener('click', () => {
     enabled = !enabled;
-    try { localStorage.setItem(sourceKey, enabled ? 'beatmap' : 'band'); } catch {}
+    if (!sharedSource) try { localStorage.setItem(sourceKey, enabled ? 'beatmap' : 'band'); } catch {}
     paintSource();
     if (enabled) schedule();
     else {
@@ -148,6 +148,7 @@ export function createJazzBeatmapUI({ choose, preview, isStarted }) {
   else status('Band drums selected.');
 
   return {
+    get source() { return enabled ? 'beatmap' : 'band'; },
     playhead,
     theme(dark) {
       if (dark === night) return;

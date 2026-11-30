@@ -45,11 +45,15 @@ main { padding-top: 12px; }
   scroll-margin-top: 16px;
 }
 .jazz-control-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.jazz-control-heading .jazz-tool-actions { flex-wrap: wrap; }
 #jazz-controls-title { margin: 0; font: 23px Georgia, serif; }
 #jazz-controls .section-heading { margin: 16px 0 8px; }
 #jazz-controls .section-heading h2, #jazz-controls h3 { margin: 0 0 8px; font: 16px Georgia, serif; }
 #jazz-controls #shuffle-info { color: var(--muted); font-size: 12px; }
 #jazz-controls #shuffle-info:empty { display: none; }
+#settings-link-status { margin: 8px 0; color: var(--muted); font-size: 12px; }
+#settings-link-status:empty { display: none; }
+#settings-link { width: 100%; padding: 8px; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 4px; }
 #jazz-controls .styles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 #jazz-controls .style { min-height: 38px; padding: 8px; }
 #jazz-controls .style strong { font: 600 12px 'Segoe UI', Arial, sans-serif; }

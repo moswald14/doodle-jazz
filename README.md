@@ -6,11 +6,13 @@ Doodle Jazz plays original jazz in your browser. In the Renaissance sessions, th
 
 The trio uses lossless grand piano and upright bass recordings with synthesized alternatives if the samples are unavailable. The bass keeps its pulse through replies. **New set** and **Shuffle the trio** take effect when the current four-bar phrase ends, and larger tempo changes ease in over three bars. [Sound credits](sounds/)
 
+Each genre has its own stage artwork. Choose **Copy settings link** in **Controls** to share the genre, arrangement, mixer, playback options, and drum source. Opening that URL uses those controls for the current visit. Share individual beatMAPs and imported voices through their existing file exports.
+
 **I dig this!** saves eight chords, their recording, and the beatMAP that was playing when you clicked. Open **Saved grooves** to hear the original recording, download the editable beatMAP, or choose **Play with band** to hear the saved chord sequence with its drums again. **Bring back saved grooves** lets the band reuse recent rhythms when it recalls liked progressions.
 
 Pair the Keeper's Jazz-only HTTPS address in **Doodlechain connection**. The Keeper signs the chord timeline, editable beatMAP, and recording digest as one receipt. The original recording stays on the browser shelf. When the Keeper is unreachable, the shelf keeps the passage for signing later.
 
-Jazz uses beatMAP for its drums. Expand **Edit beatMAP** below the player to see the current measure and step. **Follow playhead** moves the grid with the music. Pick a measure to keep editing it while the measure buttons show where Jazz is playing. Edits go live at the next bar and follow the trio's tempo and bar length.
+Jazz starts with band drums by default. Open **Edit beatMAP** and choose **Use beatMAP drums** to play your editable pattern. **Follow playhead** moves the grid with the music. Pick a measure to keep editing it while the measure buttons show where Jazz is playing. Edits go live at the next bar and follow the trio's tempo and bar length.
 
 The editor opens existing `.beatmap.json` files and exports editable maps, WAV, and MIDI. Choose **Play this program in Jazz** to use the loop program's measure order. With looping off, the program plays once and leaves the drum track quiet until you edit it again. Your draft and drum source are saved in this browser. **Return to band drums** brings back the band's kit.
 
