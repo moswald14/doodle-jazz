@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
+const defaultSignoff = 'This is Chad with Doodle Jazz.';
+const newsCadences = [0, 1, 2, 4];
+
 function localEnglishVoices(speech) {
   return speech?.getVoices().filter(voice => voice.localService && /^en\b/i.test(voice.lang)) ?? [];
 }
@@ -23,16 +26,15 @@ function speechParts(text) {
 export function createJazzVoiceSettings() {
   const key = 'doodle-jazz-announcer-v1';
   const $ = id => document.getElementById(id);
-  const voice = $('announce-voice'), volume = $('announce-volume'), clock = $('announce-clock'), signoff = $('announce-signoff');
-  const news = $('announce-news'), spots = $('announce-spots');
+  const voice = $('announce-voice'), volume = $('announce-volume'), signoff = $('announce-signoff');
+  const news = $('announce-news-every'), spots = $('announce-spots');
   let stored;
   try { stored = JSON.parse(localStorage.getItem(key)); } catch {}
   const settings = {
     voice: typeof stored?.voice === 'string' ? stored.voice.slice(0, 256) : '',
     volume: Number.isInteger(stored?.volume) && stored.volume >= 0 && stored.volume <= 100 ? stored.volume : 100,
-    clock: stored?.clock !== false,
-    signoff: typeof stored?.signoff === 'string' ? stored.signoff.slice(0, 100) : '',
-    news: stored?.news === true,
+    signoff: typeof stored?.signoff === 'string' ? stored.signoff.slice(0, 100) : defaultSignoff,
+    newsEvery: newsCadences.includes(stored?.newsEvery) ? stored.newsEvery : stored?.news === true ? 1 : 0,
     spots: stored?.spots !== false
   };
   const speech = window.speechSynthesis;
@@ -49,23 +51,24 @@ export function createJazzVoiceSettings() {
   speech?.addEventListener?.('voiceschanged', populate);
   volume.value = settings.volume;
   $('announce-volume-value').textContent = settings.volume + '%';
-  clock.checked = settings.clock;
   signoff.value = settings.signoff;
-  news.checked = settings.news;
+  news.value = settings.newsEvery;
   spots.checked = settings.spots;
   voice.addEventListener('change', () => save('voice', voice.value));
   volume.addEventListener('input', () => {
     save('volume', Number(volume.value));
     $('announce-volume-value').textContent = settings.volume + '%';
   });
-  clock.addEventListener('change', () => save('clock', clock.checked));
   signoff.addEventListener('input', () => save('signoff', signoff.value.slice(0, 100)));
-  news.addEventListener('change', () => save('news', news.checked));
+  news.addEventListener('change', () => {
+    const cadence = Number(news.value);
+    if (newsCadences.includes(cadence)) save('newsEvery', cadence);
+  });
   spots.addEventListener('change', () => save('spots', spots.checked));
   return settings;
 }
 
-export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => '', onStatus, onResumeFailure }) {
+export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => '', signoff = () => '', onStatus, onResumeFailure }) {
   const speech = window.speechSynthesis;
   let active = null;
   speech?.getVoices();
@@ -128,7 +131,9 @@ export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => 
       onStatus('Announcer needs an installed English voice.', false);
       return false;
     }
-    const parts = speechParts(text);
+    const copy = text.trim(), closing = signoff().trim().replace(/^[.!?\s]+/u, '');
+    const joined = closing && copy ? copy + (/[.!?]$/.test(copy) ? ' ' : '. ') + closing : copy;
+    const parts = speechParts(joined);
     if (!parts.length) return false;
     const job = { context: ctx?.state === 'running' ? ctx : null, parts, voice, gain: Math.min(1, gain) };
     active = job;

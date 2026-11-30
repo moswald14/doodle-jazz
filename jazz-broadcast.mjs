@@ -19,6 +19,7 @@ export function createJazzBroadcast({ announcer, settings, enabled }) {
   const $ = id => document.getElementById(id);
   const details = document.querySelector('.announcer-settings');
   const headlines = $('announce-headlines'), sources = $('announce-news-sources'), status = $('announce-news-status');
+  const timing = $('announce-news-timing');
   const sponsorLink = $('announce-sponsor-link');
   const sponsorURL = sponsorSpot && httpsLink(jazzSponsor.url);
   if (sponsorURL) {
@@ -26,7 +27,8 @@ export function createJazzBroadcast({ announcer, settings, enabled }) {
     sponsorLink.textContent = 'Visit ' + jazzSponsor.name;
     sponsorLink.hidden = false;
   }
-  let bulletin = null, heard = '', nextSpot, nextNewsCheck, refreshing = null;
+  let bulletin = null, refreshing = null, nextSpot = 15 * minute;
+  let shuffleMinutes = 0, cycles = 0, newsDue = false;
 
   function recentNews() {
     return bulletin && Date.now() - Date.parse(bulletin.publishedAt) < maxNewsAge ? bulletin : null;
@@ -53,8 +55,23 @@ export function createJazzBroadcast({ announcer, settings, enabled }) {
     }
   }
 
+  function paintTiming(seconds, nextShuffleAt, waitingForShuffle) {
+    const interval = shuffleMinutes * settings.newsEvery;
+    let text = '';
+    if (!settings.newsEvery) text = 'Automatic news is off.';
+    else if (!interval) text = 'Turn on Auto-shuffle to schedule news.';
+    else if (newsDue) text = 'News at the next break.';
+    else if (seconds === undefined) text = 'Every ' + interval + ' min of playback.';
+    else {
+      const untilShuffle = waitingForShuffle ? 0 : Math.max(0, nextShuffleAt - seconds);
+      const untilNews = untilShuffle + (settings.newsEvery - cycles - 1) * shuffleMinutes * minute;
+      text = untilNews ? 'Next news in about ' + Math.ceil(untilNews / minute) + ' min of playback.' : 'News at the next shuffle.';
+    }
+    if (timing.textContent !== text) timing.textContent = text;
+  }
+
   function refresh() {
-    if (refreshing) return refreshing;
+    if (refreshing || !jazzNewsFeed) return refreshing;
     refreshing = (async () => {
       try {
         const reply = await fetch(jazzNewsFeed, { credentials: 'omit', cache: 'no-cache', signal: AbortSignal.timeout(7000) });
@@ -75,39 +92,65 @@ export function createJazzBroadcast({ announcer, settings, enabled }) {
     return refreshing;
   }
 
-  function readNews(preview = false) {
+  function newsCopy() {
     const news = recentNews();
-    if (!news) return;
-    const started = announcer.say('Here’s the Doodle Jazz news brief. ' + news.script, { preview, caption: 'News brief' });
-    if (started || !preview) heard = news.publishedAt;
+    return news ? 'Here’s the Doodle Jazz news brief. ' + news.script : '';
   }
 
-  function readSpot(preview = false) {
-    return announcer.say(sponsorSpot || houseSpot, { preview, caption: sponsorSpot ? 'Paid sponsorship' : 'Support Doodle Jazz' });
+  const spotCaption = sponsorSpot ? 'Paid sponsorship' : 'Support Doodle Jazz';
+  function resetNews() {
+    cycles = 0;
+    newsDue = false;
+    paintTiming();
+  }
+  function setShuffleInterval(minutes) {
+    shuffleMinutes = minutes;
+    resetNews();
+    if (shuffleMinutes && settings.newsEvery) void refresh();
   }
 
-  headlines.addEventListener('click', () => readNews(true));
-  $('announce-preview-spot').addEventListener('click', () => readSpot(true));
+  headlines.addEventListener('click', () => {
+    const copy = newsCopy();
+    if (copy) announcer.say(copy, { preview: true, caption: 'News brief' });
+  });
+  $('announce-preview-spot').addEventListener('click', () =>
+    announcer.say(sponsorSpot || houseSpot, { preview: true, caption: spotCaption }));
   details.addEventListener('toggle', () => { if (details.open) void refresh(); });
-  $('announce-news').addEventListener('change', () => { if (settings.news) void refresh(); });
+  $('announce-news-every').addEventListener('change', () => setShuffleInterval(shuffleMinutes));
 
   return {
-    reset() { nextSpot = 15 * minute; nextNewsCheck = 0; },
+    setShuffleInterval,
+    reset() {
+      nextSpot = 15 * minute;
+      resetNews();
+    },
+    shuffled() {
+      if (!shuffleMinutes || !settings.newsEvery) return;
+      if (++cycles < settings.newsEvery) return;
+      cycles = 0;
+      newsDue = true;
+      void refresh();
+    },
     speaking(speaking) {
       headlines.disabled = speaking || !recentNews();
       $('announce-preview-spot').disabled = speaking;
     },
-    tick(seconds) {
-      if (!enabled()) return;
-      if (settings.news && seconds >= nextNewsCheck) {
-        nextNewsCheck = seconds + 15 * minute;
-        void refresh();
+    tick(seconds, lines, nextShuffleAt, waitingForShuffle) {
+      if (enabled() && !announcer.speaking()) {
+        let caption = '';
+        if (newsDue) {
+          const news = newsCopy();
+          if (news || !refreshing) newsDue = false;
+          if (news) { lines.push(news); caption = 'News brief'; }
+        }
+        if (settings.spots && seconds >= nextSpot) {
+          nextSpot = seconds + 30 * minute;
+          lines.push(sponsorSpot || houseSpot);
+          caption = caption ? caption + ' · ' + spotCaption : spotCaption;
+        }
+        if (lines.length) announcer.say(lines.join(' '), { caption });
       }
-      if (announcer.speaking()) return;
-      if (settings.spots && seconds >= nextSpot) {
-        nextSpot = seconds + 30 * minute;
-        readSpot();
-      } else if (settings.news && recentNews() && bulletin.publishedAt !== heard) readNews();
+      if (details.open) paintTiming(seconds, nextShuffleAt, waitingForShuffle);
     }
   };
 }

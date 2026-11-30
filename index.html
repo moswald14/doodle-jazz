@@ -11,7 +11,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231a3d34'/%3E%3Cpath d='M16 41C2 15 52 6 49 30S8 55 19 25 59 31 40 47 20 20 40 19' fill='none' stroke='%23e4b75f' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./jazz-theme.css">
 <link rel="stylesheet" href="./jazz.css?v=6">
-<link rel="stylesheet" href="./jazz-controls.css?v=10">
+<link rel="stylesheet" href="./jazz-controls.css?v=11">
 <link rel="stylesheet" href="./jazz-stage.css?v=5">
 <link rel="stylesheet" href="./jazz-notation.css?v=6">
 </head>
@@ -32,7 +32,7 @@
     <div class="stage">
       <div class="stage-top"><p class="stage-edition">Renaissance sessions</p><div class="live"><span class="small-dot" aria-hidden="true"></span><span id="live-label">TAKE A SEAT</span></div></div>
       <div class="stage-set">
-        <h2 class="track-name" id="track-name">Velvet swing</h2>
+        <h2 class="track-name" id="track-name">Doodle Jazz</h2>
         <p class="track-info" id="track-info">Piano, upright bass &amp; drums</p>
       </div>
       <div class="transport">
@@ -143,6 +143,7 @@
           </div>
         </div>
       </div>
+      <label class="band-toggle jazz-singer"><input type="checkbox" id="scat-singer"> Scat singer</label>
     </section>
     <div class="jazz-quick-controls">
       <section class="jazz-control-card" aria-labelledby="jazz-tempo-label">
@@ -201,28 +202,44 @@
           <option value="mixed">Stations &amp; random mixes</option>
         </select>
       </label>
-      <label class="voice-switch"><input type="checkbox" id="voice-updates"> Announcer</label>
+      <div class="shuffle-variation" role="group" aria-label="Random-mix options">
+        <label class="band-toggle"><input type="checkbox" id="shuffle-key"> Vary key</label>
+        <label class="band-toggle"><input type="checkbox" id="shuffle-meter"> Vary beats per bar</label>
+      </div>
+      <label class="voice-switch"><input type="checkbox" id="voice-updates" checked> Announcer</label>
       <details class="announcer-settings">
         <summary>Voice settings</summary>
         <div class="announcer-settings-fields">
-          <label>Voice <select id="announce-voice"><option value="">Device default</option></select></label>
-          <label class="announce-level">Voice volume <output id="announce-volume-value" for="announce-volume">100%</output>
-            <input id="announce-volume" type="range" min="0" max="100" value="100">
-          </label>
-          <label class="voice-switch"><input type="checkbox" id="announce-clock" checked> Read Doodle Clock color</label>
-          <label class="announce-signoff">Personal sign-off <input id="announce-signoff" type="text" autocomplete="off" maxlength="100" placeholder="Optional closing line"></label>
-          <button type="button" id="announce-preview">Preview voice</button>
-          <div class="announce-news">
-            <label class="voice-switch"><input type="checkbox" id="announce-news"> News briefs</label>
-            <button type="button" id="announce-headlines" disabled>Read latest</button>
+          <fieldset class="announce-card">
+            <legend>Announcer</legend>
+            <label>Voice <select id="announce-voice"><option value="">Device default</option></select></label>
+            <label class="announce-level">Voice volume <output id="announce-volume-value" for="announce-volume">100%</output>
+              <input id="announce-volume" type="range" min="0" max="100" value="100">
+            </label>
+            <label>Personal sign-off <input id="announce-signoff" type="text" autocomplete="off" maxlength="100" placeholder="Optional closing line"></label>
+            <button type="button" id="announce-preview">Preview voice</button>
+          </fieldset>
+          <fieldset class="announce-card">
+            <legend>News</legend>
+            <label>Read on air
+              <select id="announce-news-every" aria-describedby="announce-news-timing">
+                <option value="0">Off</option>
+                <option value="1">Every auto-shuffle</option>
+                <option value="2">Every 2 auto-shuffles</option>
+                <option value="4">Every 4 auto-shuffles</option>
+              </select>
+            </label>
+            <p id="announce-news-timing"></p>
             <p id="announce-news-status" role="status"></p>
+            <button type="button" id="announce-headlines" disabled>Read latest</button>
             <div id="announce-news-sources" aria-label="News sources" hidden></div>
-          </div>
-          <div class="announce-spots">
-            <label class="voice-switch"><input type="checkbox" id="announce-spots" checked> Sponsor &amp; tip breaks</label>
+          </fieldset>
+          <fieldset class="announce-card announce-spots">
+            <legend>Sponsors &amp; tips</legend>
+            <label class="voice-switch"><input type="checkbox" id="announce-spots" checked> Play sponsor &amp; tip breaks</label>
             <button type="button" id="announce-preview-spot">Preview break</button>
             <a id="announce-sponsor-link" target="_blank" rel="noopener noreferrer" hidden></a>
-          </div>
+          </fieldset>
         </div>
       </details>
       <p id="never-stop-status" role="status"></p>
@@ -278,6 +295,6 @@
     <p>Doodle Jazz uses a new random ID each Eastern day to count one playback start per browser. The count begins when the music is playing with the volume on.</p>
   </details>
 </footer>
-<script type="module" src="./jazz-player.mjs?v=23"></script>
+<script type="module" src="./jazz-player.mjs?v=24"></script>
 </body>
 </html>

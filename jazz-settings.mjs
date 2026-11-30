@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { DJ_GENRES as DJ_STYLES, genreMeter } from './jazz-genres.mjs?v=2';
-import { validateJazzArrangement } from './jazz-radio-contract.mjs?v=3';
+import { validateJazzArrangement } from './jazz-radio-contract.mjs?v=4';
 
 const styles = Object.freeze(Object.keys(DJ_STYLES));
 export const JAZZ_OPENING_MIX_FIELDS = Object.freeze(['style', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']);
 export const JAZZ_PART_STYLE_FIELDS = Object.freeze(['pianoStyle', 'bassStyle', 'beatPattern']);
-export const JAZZ_SHUFFLE_FIELDS = Object.freeze([...JAZZ_OPENING_MIX_FIELDS, 'beatsPerBar', ...JAZZ_PART_STYLE_FIELDS]);
+export const JAZZ_SHUFFLE_FIELDS = Object.freeze([...JAZZ_OPENING_MIX_FIELDS, 'beatsPerBar', 'keyRoot', ...JAZZ_PART_STYLE_FIELDS]);
 export const JAZZ_SHUFFLE_INTERVALS = Object.freeze([0, 5, 15, 30, 60]);
 export const JAZZ_SHUFFLE_MODES = Object.freeze(['random', 'stations', 'mixed']);
 export const JAZZ_MAX_VOLUME = 110;
@@ -22,6 +22,45 @@ export function jazzInstrumentGenres(settings) {
 export function jazzStageGenre(settings) {
   return jazzInstrumentGenres(settings).find(genre => genre !== settings.style) ?? settings.style;
 }
+
+const titleEndings = {
+  swing: ['Swing', 'After Hours', 'Roundabout'],
+  blues: ['Blues', 'Blue Hour', 'Turnaround'],
+  bossa: ['Bossa', 'Veranda', 'Boardwalk'],
+  bebop: ['Bebop', 'Upstairs', 'Side Street'],
+  cool: ['Nocturne', 'Window', 'Reverie'],
+  modal: ['Vamp', 'Horizon', 'Daybreak'],
+  latin: ['Clave', 'Courtyard', 'Rumba'],
+  funk: ['Pocket', 'Backbeat', 'Groove'],
+  polka: ['Polka', 'Dance Hall', 'Two-Step'],
+  waltz: ['Waltz', 'Promenade', 'Carousel'],
+  secondline: ['Parade', 'Procession', 'Porch'],
+  manouche: ['Swing', 'Caravan', 'Café']
+};
+const titleOpeners = [
+  ['Velvet', 'Lamplit', 'Silver', 'Indigo', 'Quiet', 'Moonlit'],
+  ['Amber', 'Jade', 'Copper', 'Paper', 'Maple', 'Satin'],
+  ['Neon', 'Electric', 'Golden', 'Scarlet', 'Wild', 'Bright']
+];
+
+export function jazzStageTitle(settings, seed) {
+  const tempo = settings.titleTempo ?? settings.tempo;
+  const key = settings.keyRoot === 'auto' ? DJ_STYLES[settings.style].tonic : settings.keyRoot;
+  const pulse = settings.swing <= 1 ? Math.round(settings.swing * 100) : settings.swing;
+  const mix = [settings.style, ...jazzInstrumentGenres(settings), key, settings.beatsPerBar,
+    settings.phraseBars, tempo, pulse, settings.singer && !settings.beatOnly].join('/');
+  let hash = seed >>> 0;
+  for (const char of mix) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
+  const openers = titleOpeners[tempo < 96 ? 0 : tempo < 132 ? 1 : 2];
+  const endings = settings.beatOnly ? ['Break', 'Drum Circle', 'Backbeat'] : titleEndings[jazzStageGenre(settings)];
+  return openers[hash % openers.length] + ' ' + endings[(hash >>> 8) % endings.length];
+}
+
+const shuffleMeters = {
+  swing: [3, 4, 5], blues: [3, 4], bossa: [2, 4], bebop: [3, 4, 5],
+  cool: [3, 4, 5], modal: [3, 4, 5, 7], latin: [2, 4], funk: [2, 4],
+  polka: [2, 4], waltz: [3, 6], secondline: [2, 4], manouche: [3, 4]
+};
 
 // Piano, bass, drums. Keep at least one part in the band's style. Straight
 // grooves share a subdivision, and a dance keeps its pulse in the rhythm section
@@ -117,7 +156,7 @@ function seededRandom(seed) {
  * For an existing station, change one or two parts around its current chord
  * chart. A fresh opening can still choose a band genre from the time seed.
  */
-export function djShuffleSettings(current, seed, { keepDrums = false } = {}) {
+export function djShuffleSettings(current, seed, { keepDrums = false, varyKey = false, varyMeter = false, tonic } = {}) {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
     throw new RangeError('Jazz shuffle seed must be an unsigned 32-bit integer.');
   }
@@ -142,6 +181,14 @@ export function djShuffleSettings(current, seed, { keepDrums = false } = {}) {
     Math.min(76, Math.floor((piano + bass) * 0.44)));
   const arrangement = validateJazzArrangement(previous);
   if (arrangement.beatsPerBar === genreMeter(previous.style)) arrangement.beatsPerBar = genreMeter(style);
+  const lineup = mixInstruments(style, previous, changeCount, random, keepDrums);
+  if (varyKey && !arrangement.beatOnly) {
+    arrangement.keyRoot = djSuggestKey({ ...arrangement, style, tonic }, (seed ^ 0x143926bd) >>> 0).root;
+  }
+  if (varyMeter) {
+    const meters = shuffleMeters[style].filter(meter => meter !== arrangement.beatsPerBar);
+    arrangement.beatsPerBar = meters[Math.floor(random() * meters.length)];
+  }
   const settings = {
     style,
     tempo,
@@ -151,7 +198,7 @@ export function djShuffleSettings(current, seed, { keepDrums = false } = {}) {
     bass,
     drums,
     ...arrangement,
-    ...mixInstruments(style, previous, changeCount, random, keepDrums),
+    ...lineup,
     label: `${family.name} ${preset.label.toLowerCase()} ${family.ending}`
   };
 

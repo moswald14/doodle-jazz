@@ -13,7 +13,7 @@ export const JAZZ_PART_GENRES = Object.freeze({
 });
 export const JAZZ_ARRANGEMENT_DEFAULTS = Object.freeze({
   beatsPerBar: 4, phraseBars: 'genre', pianoStyle: 'genre', bassStyle: 'genre', beatPattern: 'genre',
-  beatOnly: false, keyRoot: 'auto', favorLikes: true
+  beatOnly: false, keyRoot: 'auto', favorLikes: true, singer: false
 });
 export const JAZZ_DEFAULT_SETTINGS = Object.freeze({ style: 'swing', tempo: 112, swing: 64, room: 35, piano: 82, bass: 90, drums: 68, ...JAZZ_ARRANGEMENT_DEFAULTS });
 export const validJazzRequestId = value => typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value);
@@ -25,7 +25,7 @@ export function validateJazzArrangement(value) {
   if (!JAZZ_METERS.includes(out.beatsPerBar) || !JAZZ_PHRASE_BARS.includes(out.phraseBars)
     || ['pianoStyle', 'bassStyle', 'beatPattern'].some(key =>
       typeof out[key] !== 'string' || !Object.hasOwn(JAZZ_PART_GENRES, out[key]))
-    || typeof out.beatOnly !== 'boolean' || typeof out.favorLikes !== 'boolean'
+    || typeof out.beatOnly !== 'boolean' || typeof out.favorLikes !== 'boolean' || typeof out.singer !== 'boolean'
     || !(out.keyRoot === 'auto' || Number.isInteger(out.keyRoot) && out.keyRoot >= 0 && out.keyRoot <= 11)) throw invalid('The Jazz arrangement settings are outside their range.');
   return out;
 }

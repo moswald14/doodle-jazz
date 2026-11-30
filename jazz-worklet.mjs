@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { DJRenderer } from './jazz-core.mjs?v=14';
-import { JAZZ_CLIP_MAX_SECONDS } from './jazz-radio-contract.mjs?v=3';
+import { DJRenderer } from './jazz-core.mjs?v=15';
+import { JAZZ_CLIP_MAX_SECONDS } from './jazz-radio-contract.mjs?v=4';
 import { captureJazzScore } from './jazz-score-clip.mjs';
 
 class DoodleJazzProcessor extends AudioWorkletProcessor {
@@ -63,12 +63,12 @@ class DoodleJazzProcessor extends AudioWorkletProcessor {
     }
     const chords = this.chords.slice(-5);
     const { beatmap, info } = this.renderer, first = chords[0];
-    const { pianoStyle, bassStyle, beatPattern } = this.renderer.composer.config;
+    const { pianoStyle, bassStyle, beatPattern, singer } = this.renderer.composer.config;
     const sameBeatmap = first.beatmapRevision === info.beatmapRevision && first.rememberedGrooveId === info.rememberedGrooveId;
     const groove = beatmap?.recipe ? {
       format: 'doodle-jazz-groove-v1', project: beatmap.recipe, program: beatmap.recipe.editor?.jazzProgram === true,
       startIndex: (sameBeatmap ? first.beatmapOrderIndex : info.beatmapOrderIndex) ?? 0,
-      tempo: info.tempo, swing: info.swing, beatsPerBar: info.beatsPerBar, pianoStyle, bassStyle, beatPattern
+      tempo: info.tempo, swing: info.swing, beatsPerBar: info.beatsPerBar, pianoStyle, bassStyle, beatPattern, singer
     } : null;
     this.capture = { chords, groove, start: chords[0].frame * 2, copied: 0 };
   }
