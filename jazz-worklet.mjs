@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { DJRenderer } from './jazz-core.mjs?v=10';
-import { JAZZ_CLIP_MAX_SECONDS } from './jazz-radio-contract.mjs';
+import { DJRenderer } from './jazz-core.mjs?v=11';
+import { JAZZ_CLIP_MAX_SECONDS } from './jazz-radio-contract.mjs?v=2';
 import { captureJazzScore } from './jazz-score-clip.mjs';
 
 class DoodleJazzProcessor extends AudioWorkletProcessor {

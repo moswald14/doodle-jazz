@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { DJ_NOTES, djValidateFavoriteProgressions } from './jazz-core.mjs?v=7';
-import { validateJazzProgression, validateJazzResult } from './jazz-name-contract.mjs?v=2';
+import { DJ_NOTES, djValidateFavoriteProgressions } from './jazz-core.mjs?v=11';
+import { validateJazzProgression, validateJazzResult } from './jazz-name-contract.mjs?v=3';
 import { createSavedJazzScore } from './jazz-sheet-music.mjs?v=3';
 import { JAZZ_SCORE_FORMAT } from './jazz-score-clip.mjs';
 

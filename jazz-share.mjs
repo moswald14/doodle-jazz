@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { validateRadioSettings } from './jazz-radio-contract.mjs';
+import { validateRadioSettings } from './jazz-radio-contract.mjs?v=2';
 
 const parameter = 'settings';
 const playback = ['muted', 'night', 'neverStop', 'voice'];
 const parts = ['piano', 'bass', 'drums'];
 const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
-const prefix = 'J1';
+const originalGenres = ['swing', 'blues', 'bossa', 'bebop', 'cool', 'modal', 'latin', 'funk'];
+const linkGenres = {
+  J1: originalGenres,
+  J2: [...originalGenres, 'polka', 'waltz', 'secondline', 'manouche']
+};
 const range = (start, length) => Array.from({ length }, (_, i) => start + i);
 const percent = range(0, 101), toggle = [false, true];
-// Link format 1 depends on this order and these ranges. New controls belong in a new format.
-const fields = [
-  ['style', ['swing', 'blues', 'bossa', 'bebop', 'cool', 'modal', 'latin', 'funk']],
+// Link formats depend on this order and these ranges.
+const fields = genres => [
+  ['style', genres],
   ['tempo', range(55, 126)], ['swing', range(50, 23)],
   ...['room', 'piano', 'bass', 'drums', 'volume'].map(key => [key, percent]),
   ['beatsPerBar', range(2, 6)], ['phraseBars', ['genre', 4, 8, 16, 32]],
@@ -47,15 +51,16 @@ export function readJazzSettingsLink(address) {
     if (older.length > 2048) throw new Error('This settings link is too large.');
     return validateSettings(JSON.parse(older));
   }
-  const code = [...params.keys()].find(key => key.startsWith(prefix));
+  const code = [...params.keys()].find(key => /^J[12]/.test(key));
   if (!code) return null;
-  if (!/^J1[0-9A-Za-z]{1,12}$/.test(code)) throw new Error('Invalid settings code.');
+  if (!/^J[12][0-9A-Za-z]{1,12}$/.test(code)) throw new Error('Invalid settings code.');
 
   let number = 0n;
-  for (const digit of code.slice(prefix.length)) number = number * 62n + BigInt(alphabet.indexOf(digit));
+  for (const digit of code.slice(2)) number = number * 62n + BigInt(alphabet.indexOf(digit));
   const unpacked = {};
-  for (let i = fields.length - 1; i >= 0; i--) {
-    const [key, options] = fields[i], radix = BigInt(options.length);
+  const format = fields(linkGenres[code.slice(0, 2)]);
+  for (let i = format.length - 1; i >= 0; i--) {
+    const [key, options] = format[i], radix = BigInt(options.length);
     unpacked[key] = options[Number(number % radix)];
     number /= radix;
   }
@@ -67,10 +72,11 @@ export function readJazzSettingsLink(address) {
 export function makeJazzSettingsLink(address, prefs, drumSource) {
   const { trackMutes, ...settings } = validateSettings({ ...prefs, version: 1, drumSource });
   const values = { ...settings, pianoMuted: trackMutes.piano, bassMuted: trackMutes.bass, drumsMuted: trackMutes.drums };
+  const prefix = originalGenres.includes(settings.style) ? 'J1' : 'J2';
   let number = 0n;
-  for (const [key, options] of fields) {
+  for (const [key, options] of fields(linkGenres[prefix])) {
     const digit = options.indexOf(values[key]);
-    if (digit < 0) throw new Error('This setting is outside link format 1.');
+    if (digit < 0) throw new Error('This setting is outside this link format.');
     number = number * BigInt(options.length) + BigInt(digit);
   }
   let code = '';

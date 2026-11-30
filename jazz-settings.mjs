@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { DJ_STYLES } from './jazz-core.mjs';
-import { validateJazzArrangement } from './jazz-radio-contract.mjs';
+import { DJ_GENRES as DJ_STYLES, genreMeter } from './jazz-genres.mjs?v=2';
+import { validateJazzArrangement } from './jazz-radio-contract.mjs?v=2';
 
 const styles = Object.freeze(Object.keys(DJ_STYLES));
 export const JAZZ_SHUFFLE_FIELDS = Object.freeze(['style', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']);
@@ -31,8 +31,8 @@ function seededRandom(seed) {
 /**
  * Make one coherent musical choice in the player's UI units. Swing is a whole
  * percentage (50 is straight); room and instrument levels are whole percentages.
- * The seven shuffled controls, preserved arrangement choices and a short label are returned. Applying this
- * bundle must leave master volume, mutes and unrelated user state with the caller.
+ * Returns the shuffled controls, the arrangement and a short label. The meter
+ * follows the genre unless the listener has chosen a different one.
  */
 export function djShuffleSettings(current, seed) {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
@@ -59,6 +59,8 @@ export function djShuffleSettings(current, seed) {
   const bass = bounded(family.bass + detail() * 5, 76, 96);
   const drums = bounded(family.drums + gesture * 3 + detail() * 3, 38,
     Math.min(76, Math.floor((piano + bass) * 0.44)));
+  const arrangement = validateJazzArrangement(previous);
+  if (arrangement.beatsPerBar === genreMeter(previous.style)) arrangement.beatsPerBar = genreMeter(style);
   const settings = {
     style,
     tempo,
@@ -67,8 +69,8 @@ export function djShuffleSettings(current, seed) {
     piano,
     bass,
     drums,
-    ...validateJazzArrangement(previous),
-    label: `${family.name} ${style} ${family.ending}`
+    ...arrangement,
+    label: `${family.name} ${preset.label.toLowerCase()} ${family.ending}`
   };
 
   // Even a repeated seed should make a new audible choice when the listener

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { djSuggestKey } from './jazz-settings.mjs';
+import { djSuggestKey } from './jazz-settings.mjs?v=3';
 import { listJazzDotVoices } from './jazz-dot-voices.mjs';
-import { JAZZ_BEAT_PATTERNS, JAZZ_METERS, JAZZ_PHRASE_BARS } from './jazz-radio-contract.mjs';
+import { JAZZ_BEAT_PATTERNS, JAZZ_METERS, JAZZ_PHRASE_BARS } from './jazz-radio-contract.mjs?v=2';
 
 const NOTES=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 export function createJazzBandUI({getSettings,getStation,changeSettings,action,request}) {
@@ -79,8 +79,11 @@ export function createJazzBandUI({getSettings,getStation,changeSettings,action,r
     const health=station.voiceStatus;voiceHealth.textContent=health?.error||(health?.currentStage?'Speaking…':health?.lastSuccessAt?'Announcer ready.':'Uses an installed English voice when one is available.');
     const parts=station.playerVoices?.parts||{}, recordings=station.playerVoices?.recordings||{};
     const voices={ piano: 'Recorded grand piano', bass: 'Recorded upright bass', drums: 'Recorded jazz kit' };
-    assigned.textContent=station.playerVoices?.error||['piano','bass','drums'].map(p=>`${p[0].toUpperCase()+p.slice(1)}: ${parts[p]?.name||(recordings[p]?voices[p]:'Original')}`).join(' · ');
-    const dots=document.querySelector('.beat-dots'),count=station.info?.beatsPerBar??4;
+    const accordion = (station.info?.style ?? settings.style) === 'polka' && !parts.piano;
+    assigned.textContent=station.playerVoices?.error||['piano','bass','drums'].map(p =>
+      p === 'piano' && accordion ? 'Keys: Accordion reeds'
+        : `${p[0].toUpperCase()+p.slice(1)}: ${parts[p]?.name||(recordings[p]?voices[p]:'Original')}`).join(' · ');
+    const dots=document.querySelector('.beat-dots'),count=station.info?.beatsPerBar??settings.beatsPerBar??4;
     if(dots&&dots.children.length!==count)dots.replaceChildren(...Array.from({length:count},()=>make('i')));
   }
   return {paint,dispose(){closed=true;}};

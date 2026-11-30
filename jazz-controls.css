@@ -116,7 +116,7 @@ main { padding-top: 12px; }
 .jazz-slider .mix-head button[aria-pressed="true"] { color: var(--paper); }
 
 @media (min-width: 900px) {
-  #jazz-controls .styles { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  #jazz-controls .styles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
   #jazz-controls { padding: 14px; }

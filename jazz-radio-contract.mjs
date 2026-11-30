@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { DJ_GENRE_IDS } from './jazz-genres.mjs';
+import { DJ_GENRES, DJ_GENRE_IDS } from './jazz-genres.mjs?v=2';
 
 export const JAZZ_RECEIPT_FORMAT = 'doodle-jazz-chord-receipt-v1';
 export const JAZZ_NOW_FORMAT = 'doodle-jazz-now-v1';
@@ -34,6 +34,6 @@ export function validateRadioSettings(value) {
     out[key] = value[key];
   }
   // These grooves keep their straight pulse even after a manual adjustment.
-  if (['bossa', 'latin', 'funk'].includes(out.style)) out.swing = 50;
+  if (DJ_GENRES[out.style].straight) out.swing = 50;
   return { ...out, ...validateJazzArrangement(value) };
 }

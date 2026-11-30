@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=2';
-import { validateJazzProgression } from './jazz-name-contract.mjs?v=2';
+import { makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=3';
+import { validateJazzProgression } from './jazz-name-contract.mjs?v=3';
 
 const prefix = 'S1';
 const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const digestLength = 32;
 const maxFavorites = 32;
 // These indexes are part of the station link format.
-const styles = ['swing', 'blues', 'bossa', 'bebop', 'cool', 'modal', 'latin', 'funk'];
+const styles = ['swing', 'blues', 'bossa', 'bebop', 'cool', 'modal', 'latin', 'funk',
+  'polka', 'waltz', 'secondline', 'manouche'];
 const qualities = ['maj9', 'm9', '13', '7', '7♭9', 'ø7', '6/9', 'm6', '9'];
 const invalid = () => new Error('Invalid Jazz station link.');
 export const stationCode = /^S1[0-9a-f]{32}[0-9A-Za-z]{1,720}$/;

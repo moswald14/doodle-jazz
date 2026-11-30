@@ -19,6 +19,10 @@
 .player[data-genre="modal"] { --stage-image: url('./genre-art/modal.jpg'); }
 .player[data-genre="latin"] { --stage-image: url('./genre-art/latin.jpg'); }
 .player[data-genre="funk"] { --stage-image: url('./genre-art/funk.jpg'); }
+.player[data-genre="polka"] { --stage-image: url('./genre-art/polka.jpg'); }
+.player[data-genre="waltz"] { --stage-image: url('./genre-art/waltz.jpg'); }
+.player[data-genre="secondline"] { --stage-image: url('./genre-art/secondline.jpg'); }
+.player[data-genre="manouche"] { --stage-image: url('./genre-art/manouche.jpg'); }
 .night .player { box-shadow: 0 20px 45px #0004; }
 .stage {
   display: grid;
