@@ -4,6 +4,20 @@ import { validateRadioSettings } from './jazz-radio-contract.mjs';
 const parameter = 'settings';
 const playback = ['muted', 'night', 'neverStop', 'voice'];
 const parts = ['piano', 'bass', 'drums'];
+const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const prefix = 'J1';
+const range = (start, length) => Array.from({ length }, (_, i) => start + i);
+const percent = range(0, 101), toggle = [false, true];
+// Link format 1 depends on this order and these ranges. New controls belong in a new format.
+const fields = [
+  ['style', ['swing', 'blues', 'bossa', 'bebop', 'cool', 'modal', 'latin', 'funk']],
+  ['tempo', range(55, 126)], ['swing', range(50, 23)],
+  ...['room', 'piano', 'bass', 'drums', 'volume'].map(key => [key, percent]),
+  ['beatsPerBar', range(2, 6)], ['phraseBars', ['genre', 4, 8, 16, 32]],
+  ['keyRoot', ['auto', ...range(0, 12)]], ['beatPattern', ['genre', 'swing', 'cool', 'bossa', 'latin', 'funk']],
+  ...['beatOnly', 'favorLikes', ...playback, 'pianoMuted', 'bassMuted', 'drumsMuted'].map(key => [key, toggle]),
+  ['drumSource', ['beatmap', 'band']]
+];
 
 function validateSettings(value) {
   if (value?.version !== 1) throw new Error('Unknown settings link version.');
@@ -27,18 +41,45 @@ function validateSettings(value) {
 }
 
 export function readJazzSettingsLink(address) {
-  const value = new URL(address).searchParams.get(parameter);
-  if (value === null) return null;
-  if (value.length > 2048) throw new Error('This settings link is too large.');
-  return validateSettings(JSON.parse(value));
+  const params = new URL(address).searchParams;
+  const older = params.get(parameter);
+  if (older !== null) {
+    if (older.length > 2048) throw new Error('This settings link is too large.');
+    return validateSettings(JSON.parse(older));
+  }
+  const code = [...params.keys()].find(key => key.startsWith(prefix));
+  if (!code) return null;
+  if (!/^J1[0-9A-Za-z]{1,12}$/.test(code)) throw new Error('Invalid settings code.');
+
+  let number = 0n;
+  for (const digit of code.slice(prefix.length)) number = number * 62n + BigInt(alphabet.indexOf(digit));
+  const unpacked = {};
+  for (let i = fields.length - 1; i >= 0; i--) {
+    const [key, options] = fields[i], radix = BigInt(options.length);
+    unpacked[key] = options[Number(number % radix)];
+    number /= radix;
+  }
+  if (number !== 0n) throw new Error('Invalid settings code.');
+  const { pianoMuted, bassMuted, drumsMuted, ...settings } = unpacked;
+  return validateSettings({ ...settings, version: 1, trackMutes: { piano: pianoMuted, bass: bassMuted, drums: drumsMuted } });
 }
 
 export function makeJazzSettingsLink(address, prefs, drumSource) {
-  const version = 1;
-  const settings = validateSettings({ ...prefs, version, drumSource });
+  const { trackMutes, ...settings } = validateSettings({ ...prefs, version: 1, drumSource });
+  const values = { ...settings, pianoMuted: trackMutes.piano, bassMuted: trackMutes.bass, drumsMuted: trackMutes.drums };
+  let number = 0n;
+  for (const [key, options] of fields) {
+    const digit = options.indexOf(values[key]);
+    if (digit < 0) throw new Error('This setting is outside link format 1.');
+    number = number * BigInt(options.length) + BigInt(digit);
+  }
+  let code = '';
+  do {
+    code = alphabet[Number(number % 62n)] + code;
+    number /= 62n;
+  } while (number);
   const url = new URL(address);
-  url.search = '';
+  url.search = prefix + code;
   url.hash = '';
-  url.searchParams.set(parameter, JSON.stringify({ version, ...settings }));
   return url.href;
 }

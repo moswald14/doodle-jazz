@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { DJ_NOTES, DJ_STYLES, DJRandom, djClamp, djMakeBank } from './jazz-core.mjs?v=9';
-import { loadJazzRecordings } from './jazz-acoustic.mjs';
+import { DJ_NOTES, DJ_STYLES, DJRandom, djClamp, djMakeBank } from './jazz-core.mjs?v=10';
+import { loadJazzRecordings } from './jazz-acoustic.mjs?v=2';
 import { JAZZ_SHUFFLE_FIELDS, djShuffleSettings, djTimeSeed } from './jazz-settings.mjs?v=2';
-import { makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs';
+import { makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=2';
 import { createJazzCastUI } from './jazz-cast.mjs';
-import { createJazzBandUI } from './jazz-band-ui.mjs?v=6';
+import { createJazzBandUI } from './jazz-band-ui.mjs?v=7';
 import { createJazzNamingUI } from './jazz-name-ui.mjs?v=4';
 import { createJazzBeatmapUI } from './jazz-beatmap-ui.mjs?v=10';
 import { parseJazzDotVoice } from './jazz-dot-voices.mjs';
@@ -162,6 +162,7 @@ import { tickAt } from './core.mjs';
   function playbackBank() {
     const voices = { ...bank };
     for (const part of ['piano', 'bass']) if (!assignments[part] && recordings[part]) voices[part] = recordings[part];
+    if (!assignments.drums && recordings.drums) voices.drumKit = recordings.drums;
     return voices;
   }
   function prepareBank(voices) {
@@ -499,7 +500,7 @@ import { tickAt } from './core.mjs';
       if (token !== sessionToken) return;
       if (!ctx.audioWorklet) throw new Error('Open the HTTPS address for Doodle Jazz, then press Play.');
       const recordingLoad = loadJazzRecordings(ctx, recordings);
-      await ctx.audioWorklet.addModule(new URL('./jazz-worklet.mjs?v=9', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./jazz-worklet.mjs?v=10', import.meta.url));
       if (token !== sessionToken) return;
       if (!bank && parts.some(part => assignments[part])) {
         try { bank = await prepareBank(assignments); }

@@ -4,9 +4,9 @@
 
 Doodle Jazz plays original jazz in your browser. In the Renaissance sessions, the upright bass answers the piano and the player highlights the current chord within the eight most recent changes. The live groove and beatMAP are at the top. **Controls** at the bottom groups genre, arrangement, player voices, tempo, and mix.
 
-The trio uses lossless grand piano and upright bass recordings with synthesized alternatives if the samples are unavailable. The bass keeps its pulse through replies. **New set** and **Shuffle the trio** take effect when the current four-bar phrase ends, and larger tempo changes ease in over three bars. [Sound credits](sounds/)
+The trio uses lossless recordings of grand piano, upright bass, and a stereo acoustic drum kit, with synthesized alternatives if the samples are unavailable. In swing, the drummer keeps time on the ride, closes the hi-hat on two and four, and answers the lead in the gaps. Cool jazz uses recorded brushes. **New set** and **Shuffle the trio** take effect when the current four-bar phrase ends, and larger tempo changes ease in over three bars. [Sound credits](sounds/)
 
-Each genre has its own stage artwork. Choose **Copy settings link** in **Controls** to share the genre, arrangement, mixer, playback options, and drum source. Opening that URL uses those controls for the current visit. Share individual beatMAPs and imported voices through their existing file exports.
+Each genre has its own stage artwork. Choose **Copy settings link** in **Controls** to share the genre, arrangement, mixer, playback options, and drum source. New links use a short code of letters and numbers. Existing settings links also work. Opening a link uses its controls for the current visit. Share individual beatMAPs and imported voices through their existing file exports.
 
 **I dig this!** saves eight chords, their recording, and the beatMAP that was playing when you clicked. Open **Saved grooves** to hear the original recording, download the editable beatMAP, or choose **Play with band** to hear the saved chord sequence with its drums again. **Bring back saved grooves** lets the band reuse recent rhythms when it recalls liked progressions.
 

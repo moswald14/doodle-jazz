@@ -4,6 +4,7 @@ import { validateJazzContext, validateJazzResult, validateJazzProgression } from
 import { DJ_GENRES, djGenreChart } from './jazz-genres.mjs';
 import { validJazzRequestId, validateJazzArrangement } from './jazz-radio-contract.mjs';
 import { BEATMAP_RATE, validateBandBeatmap } from './beatmap/band-beatmap.mjs?v=6';
+import { JAZZ_DRUM_SLOTS, JAZZ_DRUM_TAKES } from './jazz-drum-sounds.mjs';
 const DJ_NOTES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
 const DJ_CHORDS = {
   maj9: [0, 4, 7, 11, 14], m9: [0, 3, 7, 10, 14], '13': [0, 4, 7, 10, 14, 21],
@@ -11,6 +12,7 @@ const DJ_CHORDS = {
   '6/9': [0, 4, 7, 9, 14], m6: [0, 3, 7, 9], '9': [0, 4, 7, 10, 14]
 };
 const DJ_STYLES = DJ_GENRES;
+const DJ_DRUM_FALLBACK = { foot: 'hat', snare: 'brush', sweep: 'brush' };
 const DJ_COMPOSITION_FIELDS = ['style', 'tempo', 'swing', 'seed', 'newSet', 'beatsPerBar', 'phraseBars', 'beatPattern', 'beatOnly', 'keyRoot', 'favorLikes', 'favoriteProgressions'];
 const djClamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const djFreq = n => 440 * Math.pow(2, (n - 69) / 12);
@@ -161,6 +163,7 @@ class DJComposer {
   constructor(config = {}) {
     const seed = config.seed || 7;
     this.rng = new DJRandom(seed);
+    this.drumFeel = new DJRandom(seed ^ 0x44d735ad);
     this.config = { style: 'swing', tempo: 112, swing: 0.64, ...config, ...validateJazzArrangement(config),
       favoriteProgressions: Object.hasOwn(config, 'favoriteProgressions') ? djValidateFavoriteProgressions(config.favoriteProgressions) : [] };
     this.pending = null;
@@ -183,7 +186,11 @@ class DJComposer {
     const change = this.pending; this.pending = null;
     const reset = (change.style && change.style !== this.config.style) || change.newSet
       || ['beatsPerBar', 'phraseBars', 'keyRoot'].some(key => Object.hasOwn(change, key) && change[key] !== this.config[key]);
-    if (change.seed) { this.rng = new DJRandom(change.seed); this.config.seed = change.seed; }
+    if (change.seed) {
+      this.rng = new DJRandom(change.seed);
+      this.drumFeel = new DJRandom(change.seed ^ 0x44d735ad);
+      this.config.seed = change.seed;
+    }
     if (change.style && DJ_STYLES[change.style]) this.config.style = change.style;
     if (Number.isFinite(change.tempo)) this.config.tempo = djClamp(change.tempo, 55, 180);
     if (Number.isFinite(change.swing)) this.config.swing = djClamp(change.swing, 0.5, 0.72);
@@ -287,13 +294,11 @@ class DJComposer {
       // a little behind it, consistently through a phrase; offbeats line up.
       // Bossa keeps its straight grid. These are compositional choices, not a
       // claim that one timing offset reproduces every musician's swing.
-      for (const onset of role === 'drums' ? expand([beat]) : [beat]) {
-        if (onset >= meter) continue;
-        const delay = !genre.straight && role === 'melody' && Number.isInteger(onset) ? this.phrase.delay : 0;
-        const time = when(onset, role === 'drums' ? drumSwing : swing) + delay + roll;
-        const duration = meter === 4 ? Math.max(0.05, beats * seconds) : Math.min(Math.max(0.05, beats * seconds), meter * seconds - time);
-        if (duration > 0) events.push({ instrument, role, note, beat: onset, time, duration, velocity });
-      }
+      if (beat >= meter) return;
+      const delay = !genre.straight && role === 'melody' && Number.isInteger(beat) ? this.phrase.delay : 0;
+      const time = when(beat) + delay + roll;
+      const duration = meter === 4 ? Math.max(0.05, beats * seconds) : Math.min(Math.max(0.05, beats * seconds), meter * seconds - time);
+      if (duration > 0) events.push({ instrument, role, note, beat, time, duration, velocity });
     };
     const at = beat => chords.findLast(c => c.start <= beat) || chords[0];
     // Sparse accompaniment answers in the lead's rests. The bossa pattern
@@ -392,35 +397,59 @@ class DJComposer {
         style === 'funk' ? 0.25 : Number.isInteger(beat) ? 0.46 : 0.32;
       add('piano', note, beat, length, 0.52 * energy * accent * this.phrase.level * (phraseRole === 'cadence' ? 0.82 : 1), 'melody');
     });
+    const drum = (instrument, beat, level) => {
+      const mistiming = beat === 0 ? 0 : (this.drumFeel.next() * 2 - 1) * Math.min(.008, seconds * .014);
+      const time = djClamp(when(beat, drumSwing) + mistiming, 0, meter * seconds - .002);
+      const velocity = level * (.9 + this.drumFeel.next() * .2);
+      events.push({ instrument, role: 'drums', note: 0, beat, time, duration: 0, velocity });
+    };
+    const pattern = (instrument, beats, level) => expand(beats).forEach(beat => drum(instrument, beat, level));
     if (drumStyle === 'cool') {
-      [0, 1, 2, 3].forEach((beat, i) => add('brush', 0, beat, 0.3, i % 2 ? 0.3 : 0.2, 'drums'));
-      [1, 3].forEach(beat => add('hat', 0, beat, 0.2, 0.25, 'drums'));
-      [0, 2].forEach(beat => add('ride', 0, beat, 0.6, 0.18, 'drums'));
+      pattern('sweep', [0, 2], .37);
+      pattern('foot', [1, 3], .3);
+      pattern('brush', phraseRole === 'cadence' ? [1, 3.5] : [1, 3], .25);
+      drum('kick', 0, .16);
     } else if (drumStyle === 'modal') {
-      [0, 1, 2, 2.5, 3].forEach(beat => add('ride', 0, beat, 0.6, beat === 2.5 ? 0.2 : 0.36, 'drums'));
-      [1, 3].forEach(beat => add('hat', 0, beat, 0.2, 0.32, 'drums'));
-      add('brush', 0, 3, 0.3, 0.2, 'drums');
+      pattern('ride', [0, 1, 2, 3], .38);
+      pattern('ride', [2.5], .2);
+      pattern('foot', [1, 3], .3);
+      pattern('brush', phraseRole === 'answer' ? [1.5] : [3], .24);
+      pattern('kick', [0, 2], .17);
     } else if (drumStyle === 'latin') {
       // Son clave has two attacks in one bar and three in the other. Keep its
       // direction stable while bass and comping interlock around it.
-      (this.bar % 2 ? [0, 1.5, 3] : [1, 2]).forEach(beat => add('stick', 0, beat, 0.2, 0.42, 'drums'));
-      [0, 0.5, 1.5, 2, 2.5, 3.5].forEach(beat => add('ride', 0, beat, 0.5, 0.24, 'drums'));
-      [0, 1, 2, 3].forEach(beat => add('hat', 0, beat, 0.2, 0.32, 'drums'));
+      pattern('stick', this.bar % 2 ? [0, 1.5, 3] : [1, 2], .47);
+      pattern('ride', [0, .5, 1.5, 2, 2.5, 3.5], .26);
+      pattern('foot', [1, 3], .29);
+      pattern('kick', [0, 2.5], .25);
     } else if (drumStyle === 'funk') {
-      for (let step = 0; step < 16; step++) add('hat', 0, step / 4, 0.2, step % 4 === 0 ? 0.42 : step % 2 === 0 ? 0.3 : 0.18, 'drums');
-      [1, 3].forEach(beat => add('stick', 0, beat, 0.2, 0.62, 'drums'));
-      [1.75, 3.25].forEach(beat => add('brush', 0, beat, 0.3, 0.16, 'drums'));
+      for (let step = 0; step < meter * 4; step++) drum('hat', step / 4, step % 4 === 0 ? .48 : step % 2 === 0 ? .31 : .18);
+      pattern('snare', [1, 3], .63);
+      pattern('snare', [1.75, 3.25], .15);
+      pattern('kick', [0, .75, 2, 2.75], .45);
     } else if (drumStyle === 'bossa') {
-      [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].forEach((beat, i) => add('hat', 0, beat, 0.2, i % 2 ? 0.34 : 0.48, 'drums'));
-      [0, 1.5, 2.5, 3].forEach(beat => add('stick', 0, beat, 0.2, 0.36, 'drums'));
+      for (let step = 0; step < meter * 2; step++) drum('hat', step / 2, step % 2 ? .25 : .42);
+      pattern('stick', [0, 1.5, 2.5, 3], .4);
+      pattern('kick', [0, 2], .26);
     } else {
-      [0, 1, 1.5, 2, 3, 3.5].forEach((beat, i) => add('ride', 0, beat, 0.6, [0.4, 0.65, 0.28, 0.4, 0.65, 0.28][i], 'drums'));
-      [1, 3].forEach(beat => { add('hat', 0, beat, 0.2, 0.46, 'drums'); add('brush', 0, beat, 0.3, 0.37, 'drums'); });
-      if (this.bar % 4 === 3) add('brush', 0, 3.5, 0.3, 0.42, 'drums');
-      if (drumStyle === 'bebop') add('brush', 0, 2.5, 0.3, 0.36, 'drums');
+      // Ride and foot keep time. The other hand answers the lead in its rests.
+      for (let beat = 0; beat < meter; beat++) {
+        const backbeat = beat % 2 === 1;
+        drum('ride', beat, backbeat ? .56 : .37);
+        drum('kick', beat, beat === 0 ? .19 : .105);
+        if (backbeat) {
+          drum('foot', beat, .37);
+          if (phraseRole !== 'cadence' || beat < meter - 1) drum('ride', beat + .5, .24);
+        }
+      }
+      const foreground = [...leadBeats, ...replyBeats];
+      const gaps = Array.from({ length: meter }, (_, beat) => beat + .5)
+        .filter(beat => (phraseRole !== 'cadence' || beat !== meter - .5) && foreground.every(lead => Math.abs(lead - beat) > .27));
+      if (gaps.length && (phraseRole !== 'call' || drumStyle === 'bebop')) {
+        drum(drumStyle === 'bebop' ? 'snare' : 'brush', this.drumFeel.pick(gaps), .24);
+      }
+      if (phraseRole === 'cadence') drum('brush', meter - .5, .3);
     }
-    (drumStyle === 'funk' ? [0, 0.75, 2, 2.75] : drumStyle === 'cool' ? [0] : [0, 2])
-      .forEach(beat => add('kick', 0, beat, 0.2, drumStyle === 'cool' ? 0.18 : 0.28, 'drums'));
     events.sort((a, b) => a.time - b.time);
     const info = { seed: this.config.seed || 7, style: this.config.style, tempo: this.config.tempo, swing: this.config.swing,
       beatsPerBar: meter, phraseBars: this.config.phraseBars, beatPattern: this.config.beatPattern,
@@ -445,6 +474,16 @@ class DJComposer {
   }
 }
 
+function validDrumKit(kit) {
+  return Number.isInteger(kit?.rate) && kit.rate >= 8000 && kit.rate <= 192000
+    && Object.keys(JAZZ_DRUM_SLOTS).every(kind => {
+      const takes = kit.hits?.[kind];
+      return Array.isArray(takes) && takes.length === JAZZ_DRUM_TAKES
+        && takes.every(take => take?.data instanceof Float32Array && take.data.length >= 2
+          && take.right instanceof Float32Array && take.right.length === take.data.length);
+    });
+}
+
 // All composition and timing run on the audio thread, independent of page timers.
 class DJRenderer {
   constructor(rate, bank, config, notify = () => {}) {
@@ -453,6 +492,7 @@ class DJRenderer {
     this.nextBeat = 0; this.beat = 0; this.info = null;
     this.levels = { piano: 0.82, bass: 0.9, drums: 0.68 };
     this.targets = { ...this.levels }; this.maxVoices = 0;
+    this.drumStrokes = Object.create(null);
     this.pendingPart = null; this.activePart = null;
     this.pendingScene = null;
     this.tempoGlide = null;
@@ -491,7 +531,8 @@ class DJRenderer {
           && bank[role].every(sample => Number.isInteger(sample.note) && sample.note >= 0 && sample.note <= 127 && sample.data instanceof Float32Array && sample.data.length >= 2
             && (sample.soft === undefined || sample.soft instanceof Float32Array && sample.soft.length >= 2)
             && (sample.rate === undefined || Number.isInteger(sample.rate) && sample.rate >= 8000 && sample.rate <= 192000)))
-        && ['ride', 'brush', 'kick', 'hat', 'stick'].every(kind => bank.drums?.[kind] instanceof Float32Array && bank.drums[kind].length >= 2)) this.pendingBank = bank;
+        && ['ride', 'brush', 'kick', 'hat', 'stick'].every(kind => bank.drums?.[kind] instanceof Float32Array && bank.drums[kind].length >= 2)
+        && (bank.drumKit === undefined || validDrumKit(bank.drumKit))) this.pendingBank = bank;
     }
     if (data.levels) for (const role of ['piano', 'bass', 'drums']) {
       if (Number.isFinite(data.levels[role])) {
@@ -577,7 +618,8 @@ class DJRenderer {
     if (map && !source.id) this.notify({ beatmapApplied: map.name, beatmapRevision: this.beatmapRevision });
   }
   trigger(e) {
-    let data, speed = this.bank.rate / this.rate;
+    let data, rightData, speed = this.bank.rate / this.rate;
+    let gain = e.instrument === 'bass' ? 1.9 : 0.66;
     const pitched = e.instrument === 'piano' || e.instrument === 'bass';
     if (e.sample) {
       data = e.sample;
@@ -587,12 +629,25 @@ class DJRenderer {
       const sample = samples.reduce((a, b) => Math.abs(b.note - e.note) < Math.abs(a.note - e.note) ? b : a);
       data = e.velocity < .3 && sample.soft ? sample.soft : sample.data;
       speed = (sample.rate ?? this.bank.rate) / this.rate * Math.pow(2, (e.note - sample.note) / 12);
-    } else data = this.bank.drums[e.instrument];
-    const pan = e.role === 'melody' ? 0.15 : e.instrument === 'piano' ? -0.27 : e.instrument === 'bass' ? -0.06 : 0.32;
+    } else {
+      const kit = this.bank.drumKit;
+      const takes = kit?.hits[e.instrument];
+      if (takes) {
+        const layer = e.velocity >= .46 ? 2 : 0;
+        const key = e.instrument + layer, alternate = this.drumStrokes[key] ?? 0;
+        this.drumStrokes[key] = 1 - alternate;
+        const take = takes[layer + alternate];
+        data = take.data; rightData = take.right;
+        speed = kit.rate / this.rate;
+        gain = .84;
+      } else data = this.bank.drums[DJ_DRUM_FALLBACK[e.instrument] ?? e.instrument];
+    }
+    if (!data) return;
+    const pan = rightData ? 0 : e.role === 'melody' ? 0.15 : e.instrument === 'piano' ? -0.27 : e.instrument === 'bass' ? -0.06 : 0.32;
     if (this.voices.length >= 72) this.voices.shift();
-    this.voices.push({ data, speed, position: 0, age: 0, duration: Math.floor(e.duration * this.rate),
+    this.voices.push({ data, rightData, speed, position: 0, age: 0, duration: Math.floor(e.duration * this.rate),
       tail: Math.floor(this.rate * (e.instrument === 'piano' ? 0.23 : 0.07)),
-      gain: e.velocity * (e.instrument === 'bass' ? 1.9 : 0.66), pitched,
+      gain: e.velocity * gain, pitched,
       role: e.role === 'melody' ? 'piano' : e.role,
       left: Math.sqrt((1 - pan) * 0.5), right: Math.sqrt((1 + pan) * 0.5) });
     this.maxVoices = Math.max(this.maxVoices, this.voices.length);
@@ -708,8 +763,10 @@ class DJRenderer {
         if (at >= v.data.length - 1 || release <= 0) { this.voices.splice(j, 1); continue; }
         const fraction = v.position - at;
         const gain = v.role === 'drums' ? drumGain : this.levels[v.role];
-        const value = (v.data[at] + (v.data[at + 1] - v.data[at]) * fraction) * v.gain * release * gain;
-        l += value * v.left; r += value * v.right;
+        const envelope = v.gain * release * gain;
+        const value = v.data[at] + (v.data[at + 1] - v.data[at]) * fraction;
+        const other = v.rightData ? v.rightData[at] + (v.rightData[at + 1] - v.rightData[at]) * fraction : value;
+        l += value * envelope * v.left; r += other * envelope * v.right;
         v.age++; v.position += v.speed;
       }
       left[i] = Math.tanh(l * 1.1) * 0.8; right[i] = Math.tanh(r * 1.1) * 0.8;
