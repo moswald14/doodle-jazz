@@ -19,6 +19,7 @@ jobs:
   bulletin:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: OPENAI_API_KEY
     timeout-minutes: 5
     permissions:
       contents: write

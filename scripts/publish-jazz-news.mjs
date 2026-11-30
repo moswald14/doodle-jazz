@@ -33,7 +33,11 @@ const response = await fetch('https://api.openai.com/v1/responses', {
     input: JSON.stringify({ today, topic })
   })
 });
-if (!response.ok) throw new Error('OpenAI could not generate the brief (HTTP ' + response.status + ').');
+if (!response.ok) {
+  const { error } = await response.json().catch(() => ({}));
+  const code = [error?.code, error?.type].find(value => typeof value === 'string' && /^[a-z_]{1,48}$/.test(value));
+  throw new Error('OpenAI could not generate the brief (HTTP ' + response.status + (code ? ', ' + code : '') + ').');
+}
 const result = await response.json();
 const content = result.output?.flatMap(item => item.type === 'message' ? item.content : []) ?? [];
 const text = content.filter(item => item.type === 'output_text');
