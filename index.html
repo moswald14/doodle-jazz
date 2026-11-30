@@ -11,8 +11,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231a3d34'/%3E%3Cpath d='M16 41C2 15 52 6 49 30S8 55 19 25 59 31 40 47 20 20 40 19' fill='none' stroke='%23e4b75f' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./jazz-theme.css">
 <link rel="stylesheet" href="./jazz.css?v=6">
-<link rel="stylesheet" href="./jazz-radio.css">
-<link rel="stylesheet" href="./jazz-controls.css?v=6">
+<link rel="stylesheet" href="./jazz-controls.css?v=7">
 <link rel="stylesheet" href="./jazz-stage.css?v=4">
 <link rel="stylesheet" href="./jazz-notation.css?v=4">
 </head>
@@ -68,11 +67,27 @@
         </details>
       </div>
     </div>
+    <section class="jazz-stations" aria-label="Stations">
+      <p id="stations-heading" class="station-loaded" hidden></p>
+      <form id="station-save" class="jazz-station-row">
+        <label for="station-name">Station name</label>
+        <input id="station-name" type="text" maxlength="48" autocomplete="off" required placeholder="Late-night swing">
+        <button id="station-save-button" type="submit">Save station</button>
+      </form>
+      <div id="saved-stations" class="jazz-station-row" hidden>
+        <label for="station-choice">Saved stations</label>
+        <select id="station-choice"></select>
+        <a id="station-open">Open station</a>
+      </div>
+      <p id="station-status" role="status"></p>
+    </section>
     <p id="shuffle-info" role="status" aria-live="polite"></p>
     <p id="settings-link-status" role="status"></p>
     <input id="settings-link" type="url" aria-label="Share link" autocomplete="off" spellcheck="false" readonly hidden>
+    <div class="jazz-control-layout">
+    <div class="jazz-control-main">
     <section class="jazz-genre-controls" aria-labelledby="style-label">
-      <h3 id="style-label">Genre</h3>
+      <div class="jazz-genre-heading"><h3 id="style-label">Genre</h3><span id="custom-genre" role="status" hidden>Custom</span></div>
       <div class="styles" role="group" aria-label="Jazz genres">
         <button type="button" class="style" data-style="swing" aria-pressed="true">Swing</button>
         <button type="button" class="style" data-style="blues" aria-pressed="false">Blues</button>
@@ -87,7 +102,41 @@
         <button type="button" class="style" data-style="secondline" aria-pressed="false">Second line</button>
         <button type="button" class="style" data-style="manouche" aria-pressed="false">Jazz manouche</button>
       </div>
-      <div id="jazz-part-genres" class="band-control-grid" role="group" aria-label="Instrument genres"></div>
+      <div id="jazz-part-genres" class="jazz-instrument-mix" role="group" aria-label="Instrument genres and levels">
+        <div class="jazz-instrument">
+          <div class="mix-head">
+            <label for="piano-genre">Piano</label>
+            <button type="button" data-mute="piano" aria-label="Mute piano" aria-pressed="false">Mute</button>
+          </div>
+          <select id="piano-genre" aria-label="Piano genre"></select>
+          <div class="instrument-level">
+            <input id="piano" type="range" min="0" max="100" value="82" aria-label="Piano level">
+            <output id="piano-value" for="piano">82%</output>
+          </div>
+        </div>
+        <div class="jazz-instrument">
+          <div class="mix-head">
+            <label for="bass-genre">Bass</label>
+            <button type="button" data-mute="bass" aria-label="Mute bass" aria-pressed="false">Mute</button>
+          </div>
+          <select id="bass-genre" aria-label="Bass genre"></select>
+          <div class="instrument-level">
+            <input id="bass" type="range" min="0" max="100" value="90" aria-label="Bass level">
+            <output id="bass-value" for="bass">90%</output>
+          </div>
+        </div>
+        <div class="jazz-instrument">
+          <div class="mix-head">
+            <label for="beat-pattern">Drums</label>
+            <button type="button" data-mute="drums" aria-label="Mute drums" aria-pressed="false">Mute</button>
+          </div>
+          <select id="beat-pattern" aria-label="Drum genre"></select>
+          <div class="instrument-level">
+            <input id="drums" type="range" min="0" max="100" value="68" aria-label="Drum level">
+            <output id="drums-value" for="drums">68%</output>
+          </div>
+        </div>
+      </div>
     </section>
     <div class="jazz-quick-controls">
       <section class="jazz-control-card" aria-labelledby="jazz-tempo-label">
@@ -125,58 +174,15 @@
         </div>
       </section>
     </div>
-    <details class="jazz-control-options jazz-stations">
-      <summary id="stations-heading">Stations</summary>
-      <form id="station-save" class="jazz-station-row">
-        <label for="station-name">Station name</label>
-        <input id="station-name" type="text" maxlength="48" autocomplete="off" required placeholder="Late-night swing">
-        <button id="station-save-button" type="submit">Save current station</button>
-      </form>
-      <div id="saved-stations" class="jazz-station-row" hidden>
-        <label for="station-choice">Saved stations</label>
-        <select id="station-choice"></select>
-        <a id="station-open">Open station</a>
-      </div>
-      <p id="station-status" role="status"></p>
-    </details>
-    <details class="jazz-control-options">
-      <summary>Band mix</summary>
-      <div class="jazz-slider-grid jazz-instrument-mix">
-        <div class="jazz-slider">
-          <div class="mix-head">
-            <label for="piano">Piano</label><output id="piano-value" for="piano">82%</output>
-            <button type="button" data-mute="piano" aria-label="Mute piano" aria-pressed="false">Mute</button>
-          </div>
-          <input id="piano" type="range" min="0" max="100" value="82">
-        </div>
-        <div class="jazz-slider">
-          <div class="mix-head">
-            <label for="bass">Upright bass</label><output id="bass-value" for="bass">90%</output>
-            <button type="button" data-mute="bass" aria-label="Mute bass" aria-pressed="false">Mute</button>
-          </div>
-          <input id="bass" type="range" min="0" max="100" value="90">
-        </div>
-        <div class="jazz-slider">
-          <div class="mix-head">
-            <label for="drums">Drums</label><output id="drums-value" for="drums">68%</output>
-            <button type="button" data-mute="drums" aria-label="Mute drums" aria-pressed="false">Mute</button>
-          </div>
-          <input id="drums" type="range" min="0" max="100" value="68">
-        </div>
-      </div>
-    </details>
-    <details class="jazz-control-options">
-      <summary>Arrangement</summary>
+    </div>
       <div id="jazz-arrangement"></div>
-    </details>
-    <details class="jazz-control-options jazz-playback-options">
-      <summary>Playback &amp; voices</summary>
-      <section id="radio-tools" class="jazz-tools" aria-label="Continuous playback and voice" hidden>
-        <div class="jazz-tool"><h2>CONTINUOUS PLAYBACK</h2><button type="button" id="never-stop" aria-pressed="false">Never stop</button><p id="never-stop-status" role="status"></p></div>
-        <div class="jazz-tool"><h2>ANNOUNCER</h2><label class="voice-switch"><input type="checkbox" id="voice-updates"> Spoken updates on this device</label><p id="voice-status" role="status"></p><p class="clock-color-row"><span id="clock-swatch" aria-hidden="true"></span>DOODLE CLOCK <span id="clock-color"></span></p></div>
-      </section>
-      <div id="jazz-voices"></div>
-    </details>
+    </div>
+    <div class="jazz-playback-bar">
+      <button type="button" id="never-stop" aria-pressed="false" title="Keep playing and shuffle every hour">Never stop</button>
+      <label class="voice-switch"><input type="checkbox" id="voice-updates"> Announcer</label>
+      <p id="never-stop-status" role="status"></p>
+      <p id="voice-status" role="status"></p>
+    </div>
   </section>
   <details id="sheet-music" class="notation-panel" open>
     <summary>Live sheet music</summary>
@@ -225,6 +231,6 @@
     <p>Doodle Jazz uses a new random ID each Eastern day to count one playback start per browser. The count begins when the music is playing with the volume on.</p>
   </details>
 </footer>
-<script type="module" src="./jazz-player.mjs?v=20"></script>
+<script type="module" src="./jazz-player.mjs?v=21"></script>
 </body>
 </html>

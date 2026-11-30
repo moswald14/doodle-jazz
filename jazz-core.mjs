@@ -250,7 +250,7 @@ class DJComposer {
     if (reset) {
       this.bar = 0; this.chorus = 0; this.set++;
       this.recallNext = true;
-      if (this.config.keyRoot !== 'auto') this.tonic = this.config.keyRoot;
+      this.tonic = this.config.keyRoot === 'auto' ? DJ_STYLES[this.config.style].tonic : this.config.keyRoot;
       this.motif = [...this.rng.pick(DJ_MOTIFS)];
       this.phrase = null; this.favorite = null;
       this.requestedProgression = change.playProgression || null;

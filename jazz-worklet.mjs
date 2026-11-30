@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { DJRenderer } from './jazz-core.mjs?v=12';
+import { DJRenderer } from './jazz-core.mjs?v=13';
 import { JAZZ_CLIP_MAX_SECONDS } from './jazz-radio-contract.mjs?v=3';
 import { captureJazzScore } from './jazz-score-clip.mjs';
 

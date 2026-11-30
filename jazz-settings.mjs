@@ -4,8 +4,13 @@ import { validateJazzArrangement } from './jazz-radio-contract.mjs?v=3';
 
 const styles = Object.freeze(Object.keys(DJ_STYLES));
 export const JAZZ_OPENING_MIX_FIELDS = Object.freeze(['style', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']);
-const partStyleFields = ['pianoStyle', 'bassStyle', 'beatPattern'];
-export const JAZZ_SHUFFLE_FIELDS = Object.freeze([...JAZZ_OPENING_MIX_FIELDS, 'beatsPerBar', ...partStyleFields]);
+export const JAZZ_PART_STYLE_FIELDS = Object.freeze(['pianoStyle', 'bassStyle', 'beatPattern']);
+export const JAZZ_SHUFFLE_FIELDS = Object.freeze([...JAZZ_OPENING_MIX_FIELDS, 'beatsPerBar', ...JAZZ_PART_STYLE_FIELDS]);
+
+export function jazzInstrumentGenres(settings) {
+  return JAZZ_PART_STYLE_FIELDS.map(field =>
+    !settings[field] || settings[field] === 'genre' ? settings.style : settings[field]);
+}
 
 // Piano, bass, drums. Keep at least one part in the band's style. Straight
 // grooves share a subdivision, and a dance keeps its pulse in the rhythm section
@@ -50,11 +55,25 @@ const trios = {
   ]
 };
 
-function mixInstruments(style, previous, random) {
-  const playing = partStyleFields.map(field => previous[field] === 'genre' || !previous[field] ? previous.style : previous[field]);
-  const choices = trios[style].filter(parts => parts.some((genre, index) => genre !== playing[index]));
-  const chosen = choices[Math.floor(random() * choices.length)];
-  return Object.fromEntries(partStyleFields.map((field, index) => [field, chosen[index] === style ? 'genre' : chosen[index]]));
+const allTrios = Object.values(trios).flat();
+
+function mixInstruments(style, previous, changeCount, random, keepDrums) {
+  const playing = jazzInstrumentGenres({ ...previous, style });
+  const candidates = lineups => lineups.map(parts => keepDrums ? [parts[0], parts[1], playing[2]] : parts)
+    .map(parts => ({ parts, changes: parts.filter((genre, index) => genre !== playing[index]).length }))
+    .filter(({ changes }) => changes === 1 || changes === 2);
+  const nearby = candidates(trios[style]);
+  // A handmade mix can be outside the band's usual palette. Find a curated
+  // lineup that keeps one of its parts rather than replacing all three.
+  const available = nearby.length ? nearby : candidates(allTrios);
+  const preferred = available.filter(({ changes }) => changes === changeCount);
+  const choices = preferred.length ? preferred : available;
+  const { parts } = choices[Math.floor(random() * choices.length)];
+  return Object.fromEntries(JAZZ_PART_STYLE_FIELDS.map((field, index) => {
+    const genre = parts[index];
+    if (genre === playing[index]) return [field, previous[field] ?? 'genre'];
+    return [field, genre === style ? 'genre' : genre];
+  }));
 }
 
 const families = Object.freeze([
@@ -84,19 +103,17 @@ function seededRandom(seed) {
 /**
  * Make one coherent musical choice in the player's UI units. Swing is a whole
  * percentage (50 is straight); room and instrument levels are whole percentages.
- * Returns a coordinated trio, the mixer settings and a short label. The meter
- * follows the band genre unless the listener has chosen a different one.
+ * For an existing station, change one or two parts around its current chord
+ * chart. A fresh opening can still choose a band genre from the time seed.
  */
-export function djShuffleSettings(current, seed) {
+export function djShuffleSettings(current, seed, { keepDrums = false } = {}) {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
     throw new RangeError('Jazz shuffle seed must be an unsigned 32-bit integer.');
   }
   const previous = current && typeof current === 'object' && !Array.isArray(current) ? current : {};
   const random = seededRandom(seed >>> 0);
-  const hasCurrentStyle = styles.includes(previous.style);
-  const continueStyle = random() < 0.78;
-  const choices = hasCurrentStyle ? styles.filter(style => style !== previous.style) : styles;
-  const style = hasCurrentStyle && continueStyle ? previous.style : choices[Math.floor(random() * choices.length)];
+  const changeCount = random() < .5 ? 1 : 2;
+  const style = styles.includes(previous.style) ? previous.style : styles[Math.floor(random() * styles.length)];
   const preset = DJ_STYLES[style];
   const family = families[Math.floor(random() * families.length)];
   const gesture = random() * 2 - 1;
@@ -123,15 +140,10 @@ export function djShuffleSettings(current, seed) {
     bass,
     drums,
     ...arrangement,
-    ...mixInstruments(style, previous, random),
+    ...mixInstruments(style, previous, changeCount, random, keepDrums),
     label: `${family.name} ${preset.label.toLowerCase()} ${family.ending}`
   };
 
-  // Even a repeated seed should make a new audible choice when the listener
-  // feeds the previous result back in. A one-BPM step preserves the same family.
-  if (JAZZ_OPENING_MIX_FIELDS.every(key => previous[key] === settings[key])) {
-    settings.tempo += settings.tempo < highTempo ? 1 : -1;
-  }
   return settings;
 }
 
