@@ -13,12 +13,13 @@
 
 .notation-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 10px;
 }
 
 .notation-actions button {
-  padding: 6px 11px;
+  padding: 6px 9px;
   border: 1px solid var(--line);
   border-radius: 4px;
   color: var(--ink);
@@ -28,6 +29,14 @@
 
 .notation-actions button[aria-pressed="true"] { background: var(--soft); }
 .notation-actions button:disabled { opacity: .55; }
+.notation-views { display: inline-flex; }
+.notation-views button:first-child { border-radius: 4px 0 0 4px; }
+.notation-views button:last-child { border-left: 0; border-radius: 0 4px 4px 0; }
+.notation-views button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
 #notation-status { margin: 0; color: var(--muted); }
 .notation-print-title { display: none; }
 
@@ -76,6 +85,26 @@
 .notation-chord { font-size: 15px; font-weight: bold; }
 .notation-cursor { display: none; stroke: #a65d26; stroke-width: 2; opacity: .68; }
 .notation-current .notation-cursor { display: block; }
+.notation-tab-title { fill: #253e34; font: bold 15px Georgia, serif; }
+.notation-tab-timing { fill: #526559; font: 11px var(--mono); }
+.notation-tab-string {
+  fill: #4b6052;
+  font: 12px var(--mono);
+  dominant-baseline: central;
+}
+.notation-tab-stave { stroke: #aebcad; }
+.notation-tab-grid { stroke: #e3e8da; }
+.notation-tab-bar { stroke: #8d9f8d; }
+.notation-tab-fret {
+  fill: #203b31;
+  stroke: #fffdf6;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font: bold 16px var(--mono);
+}
 
 @media print {
   body.printing-jazz-score { background: white; color: black; }

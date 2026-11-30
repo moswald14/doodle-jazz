@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="./jazz-beatmap.css?v=6">
 <link rel="stylesheet" href="./jazz-controls.css?v=3">
 <link rel="stylesheet" href="./jazz-stage.css?v=2">
-<link rel="stylesheet" href="./jazz-notation.css">
+<link rel="stylesheet" href="./jazz-notation.css?v=2">
 </head>
 <body>
 <header class="masthead">
@@ -64,6 +64,10 @@
   <details id="sheet-music" class="notation-panel" open>
     <summary>Live sheet music</summary>
     <div class="notation-actions">
+      <div class="notation-views" role="group" aria-label="Score view">
+        <button type="button" data-notation-view="sheet" aria-pressed="true" aria-controls="notation-strip">Sheet music</button>
+        <button type="button" data-notation-view="tab" aria-pressed="false" aria-controls="notation-strip">Tablature</button>
+      </div>
       <button type="button" id="notation-follow" aria-pressed="true">Follow live</button>
       <button type="button" id="notation-print" disabled>Print score</button>
     </div>
@@ -167,6 +171,6 @@
   </section>
 </main>
 <footer><p>MADE FOR THE DOODLEVERSE.<br>Sound made here, on your device. <a href="https://github.com/moswald14/doodle-jazz">Source code</a> · <a href="https://github.com/moswald14/doodle-jazz/tree/main/sounds">Sound credits</a></p><details><summary>Keeping the room open ↗</summary><p>Press Play once, then switch windows or minimize the browser. Keep this page open and your computer awake. Closing it or putting the computer to sleep stops the music. If the browser interrupts playback, press Resume jazz.</p><p>The trio writes and plays new phrases as it goes, using recordings of grand piano, upright bass, and an acoustic jazz kit. Your sound settings stay in this browser.</p><p>Keyboard: Space to play or pause. M to mute. N for a new set. Use Chrome or Edge on a computer for background listening.</p></details></footer>
-<script type="module" src="./jazz-player.mjs?v=15"></script>
+<script type="module" src="./jazz-player.mjs?v=16"></script>
 </body>
 </html>

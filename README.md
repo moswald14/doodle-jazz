@@ -10,6 +10,8 @@ Each genre has its own stage artwork. Choose **Copy settings link** in **Control
 
 **Live sheet music** writes the piano, bass, drums, and chord symbols as each measure plays. The cursor follows the current beat. Turn off **Follow live** to read a recent measure, or choose **Print score** to print or save the latest four as a PDF. The notation uses straight written eighths with a swing marking where appropriate. It rounds off-grid rhythms to the nearest sixteenth and marks beatMAP triggers on a single percussion line. The score uses [VexFlow](https://vexflow.com/) with the Bravura and Academico fonts. [Notation licenses](vendor/)
 
+Choose **Tablature** in **Live sheet music** to switch views during playback. The tabs use standard six-string guitar and four-string bass tuning. The guitar keeps the piano melody and may move accompaniment notes between octaves for playable fingering. Drum rows mark hits on the same sixteenth-note grid. **Print score** prints the selected view.
+
 **I dig this!** saves eight chords, their recording, and the beatMAP that was playing when you clicked. Open **Saved grooves** to hear the original recording, download the editable beatMAP, or choose **Play with band** to hear the saved chord sequence with its drums again. **Bring back saved grooves** lets the band reuse recent rhythms when it recalls liked progressions.
 
 Pair the Keeper's Jazz-only HTTPS address in **Doodlechain connection**. The Keeper signs the chord timeline, editable beatMAP, and recording digest as one receipt. The original recording stays on the browser shelf. When the Keeper is unreachable, the shelf keeps the passage for signing later.

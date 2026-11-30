@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-const stepsPerBeat = 4;
+export const stepsPerBeat = 4;
 const figures = [
   [16, 'w'], [12, 'h', 1], [8, 'h'], [6, 'q', 1],
   [4, 'q'], [3, '8', 1], [2, '8'], [1, '16']
@@ -16,7 +16,7 @@ const staves = [
   { clef: 'percussion', voices: ['drums'], label: 'Drums' }
 ];
 const midiKey = note => pitches[note % 12] + '/' + (Math.floor(note / 12) - 1);
-const grid = (beat, total) => Math.min(total - 1, Math.max(0, Math.round(beat * stepsPerBeat)));
+export const notationStep = (beat, total) => Math.min(total - 1, Math.max(0, Math.round(beat * stepsPerBeat)));
 
 // Quantize written time while preserving each pitch and the start of each chord.
 // Swing, piano rolls and drum timing variations remain in the audio.
@@ -24,7 +24,7 @@ export function writeJazzMeasure(notes, beatsPerBar) {
   const total = beatsPerBar * stepsPerBeat;
   const tracks = { melody: new Map(), right: new Map(), left: new Map(), bass: new Map(), drums: new Map() };
   for (const event of notes) {
-    const at = grid(event.beat, total), drums = event.role === 'drums';
+    const at = notationStep(event.beat, total), drums = event.role === 'drums';
     const role = event.role === 'piano' ? event.note >= 60 ? 'right' : 'left' : event.role;
     const head = drums ? drumHeads[event.instrument] : event.note;
     if (head === undefined || !Object.hasOwn(tracks, role)) continue;
@@ -83,15 +83,32 @@ function makeVoice(VF, written, role, clef, beats, ties) {
   return new VF.Voice({ numBeats: beats, beatValue: 4 }).addTickables(ticks);
 }
 
-function element(tag, attributes, text) {
+export function notationElement(tag, attributes, text) {
   const item = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [name, value] of Object.entries(attributes)) item.setAttribute(name, value);
   if (text) item.textContent = text;
   return item;
 }
 
+export function finishNotation(svg, info, { width, height, labels, stepX, cursorTop, description, chordY = 28 }) {
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', 'Measure ' + info.bar + ' in ' + info.beatsPerBar + '/4, ' + description);
+  svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+  svg.setAttribute('width', width);
+  svg.setAttribute('height', height);
+  if (!info.beatOnly) for (const chord of info.chords) {
+    labels.append(notationElement('text', {
+      class: 'notation-chord', x: stepX[notationStep(chord.beat, stepX.length)], y: chordY
+    }, chord.text));
+  }
+  const cursor = notationElement('line', { class: 'notation-cursor', x1: 0, x2: 0,
+    y1: cursorTop, y2: height - 9, 'aria-hidden': 'true' });
+  svg.append(labels, cursor);
+  return { cursor, beatX: stepX.filter((_, step) => step % stepsPerBeat === 0), width };
+}
+
 export function drawJazzMeasure(VF, mount, info) {
-  const { beatsPerBar: beats, scoreNotes, chords, beatOnly } = info;
+  const { beatsPerBar: beats, scoreNotes, beatOnly } = info;
   const parts = beatOnly ? staves.slice(-1) : staves;
   const layout = writeJazzMeasure(scoreNotes, beats);
   const x = 67, margin = 14, baseWidth = 132 + beats * 68, rowHeight = 94;
@@ -145,22 +162,12 @@ export function drawJazzMeasure(VF, mount, info) {
   mount.style.removeProperty('width');
   svg.style.removeProperty('width');
   svg.style.removeProperty('height');
-  const title = 'Measure ' + info.bar + ' in ' + beats + '/4' + (beatOnly ? ', drums' : ', piano, bass and drums');
-  svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', title);
-  svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
-  svg.setAttribute('height', height);
-  const labels = element('g', { class: 'notation-labels' });
+  const labels = notationElement('g', { class: 'notation-labels' });
   for (const { label, stave } of systems) if (label) {
-    labels.append(element('text', { x: 11, y: stave.getYForLine(2) + shift + 3 }, label));
+    labels.append(notationElement('text', { x: 11, y: stave.getYForLine(2) + shift + 3 }, label));
   }
-  if (!beatOnly) labels.append(element('text', { x: 11, y: first.getYForLine(2) + shift + rowHeight / 2 + 3 }, 'Piano'));
-  const beatX = gridNotes.filter((_, step) => step % stepsPerBeat === 0).map(ghost => ghost.getAbsoluteX());
-  if (!beatOnly) for (const chord of chords) {
-    labels.append(element('text', { class: 'notation-chord', x: gridNotes[grid(chord.beat, gridNotes.length)].getAbsoluteX(), y: 28 }, chord.text));
-  }
-  const cursor = element('line', { class: 'notation-cursor', x1: 0, x2: 0,
-    y1: top - 5, y2: height - 9, 'aria-hidden': 'true' });
-  svg.append(labels, cursor);
-  return { cursor, beatX, width };
+  if (!beatOnly) labels.append(notationElement('text', { x: 11, y: first.getYForLine(2) + shift + rowHeight / 2 + 3 }, 'Piano'));
+  return finishNotation(svg, info, { width, height, labels,
+    stepX: gridNotes.map(ghost => ghost.getAbsoluteX()), cursorTop: top - 5,
+    description: beatOnly ? 'drums' : 'piano, bass and drums' });
 }

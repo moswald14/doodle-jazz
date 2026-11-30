@@ -7,7 +7,7 @@ import { createJazzCastUI } from './jazz-cast.mjs';
 import { createJazzBandUI } from './jazz-band-ui.mjs?v=7';
 import { createJazzNamingUI } from './jazz-name-ui.mjs?v=4';
 import { createJazzBeatmapUI } from './jazz-beatmap-ui.mjs?v=10';
-import { createJazzSheetMusic } from './jazz-sheet-music.mjs';
+import { createJazzSheetMusic } from './jazz-sheet-music.mjs?v=2';
 import { parseJazzDotVoice } from './jazz-dot-voices.mjs';
 import { JAZZ_DEFAULT_SETTINGS, validateJazzArrangement } from './jazz-radio-contract.mjs';
 import { chordReceipt, downloadReceipt, encodeJazzWave, loadLearnedProgressions, loadSavedGroove, readLegacyProgressions, rememberNamedProgression, savePassage, showPassages, syncPassage } from './jazz-library.mjs?v=4';
