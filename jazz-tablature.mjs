@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { finishNotation, notationElement, notationStep, stepsPerBeat } from './jazz-notation.mjs?v=2';
+import { finishNotation, notationElement, notationStep, stepsPerBeat } from './jazz-notation.mjs?v=3';
 
 // Open-string MIDI pitches and labels, in the order shown on the page.
 const guitar = { tuning: [64, 59, 55, 50, 45, 40], strings: ['e', 'B', 'G', 'D', 'A', 'E'], maxFret: 22 };
 const bass = { tuning: [43, 38, 33, 28], strings: ['G', 'D', 'A', 'E'], maxFret: 20 };
+export const jazzTabStrings = { guitar: guitar.strings, bass: bass.strings };
 const drumRows = [
   ['ride', 'Ride'], ['hat', 'Hi-hat'], ['foot', 'Pedal'], ['snare', 'Snare'],
   ['stick', 'Rim'], ['brush', 'Brush'], ['sweep', 'Sweep'], ['kick', 'Kick']

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { drawJazzMeasure } from './jazz-notation.mjs?v=2';
-import { drawJazzTabMeasure } from './jazz-tablature.mjs';
+import { drawJazzMeasure, writtenJazzPulse } from './jazz-notation.mjs?v=3';
+import { drawJazzTabMeasure } from './jazz-tablature.mjs?v=2';
+import { drawJazzPrintScore } from './jazz-print-score.mjs';
 import { scorePosition } from './jazz-score-clip.mjs';
 
 const waiting = 'Play jazz to see the score.';
@@ -22,28 +23,30 @@ function loadNotation() {
   return pendingNotation;
 }
 
-function printNotation(title, figures) {
+async function printNotation(title, measures) {
+  const VF = await loadNotation();
   if (document.body.classList.contains('printing-jazz-score')) return;
   const page = document.createElement('section');
   page.className = 'notation-print-page';
   const heading = document.createElement('h2');
   heading.className = 'notation-print-title';
   heading.textContent = title;
-  const grid = document.createElement('div');
-  grid.className = 'notation-print-grid';
-  for (const { card } of figures.values()) {
-    const copy = card.cloneNode(true);
-    copy.classList.remove('notation-current');
-    grid.append(copy);
-  }
-  page.append(heading, grid);
+  page.append(heading);
   document.body.append(page);
-  document.body.classList.add('printing-jazz-score');
-  window.addEventListener('afterprint', () => {
+  const clean = () => {
     page.remove();
     document.body.classList.remove('printing-jazz-score');
-  }, { once: true });
-  window.print();
+  };
+  try {
+    drawJazzPrintScore(VF, page, measures);
+    document.body.classList.add('printing-jazz-score');
+    window.addEventListener('afterprint', clean, { once: true });
+    window.print();
+  } catch (error) {
+    window.removeEventListener('afterprint', clean);
+    clean();
+    throw error;
+  }
 }
 
 function createNotationViewer(panel, { limit, saved = false }) {
@@ -55,7 +58,7 @@ function createNotationViewer(panel, { limit, saved = false }) {
   const figures = new Map();
   let view = 'sheet';
   let measures = [], engine = null, loading = false, failed = false;
-  let active = null, playing = false;
+  let active = null, playing = false, printing = false;
 
   function showBeat() {
     const current = active && figures.get(active.bar);
@@ -96,7 +99,8 @@ function createNotationViewer(panel, { limit, saved = false }) {
     const title = document.createElement('strong');
     title.textContent = 'Measure ' + info.bar;
     const details = document.createElement('span');
-    const pulse = info.swing > .505 ? ' · Swing eighths' : '';
+    const feel = writtenJazzPulse(info);
+    const pulse = feel && feel !== 'Straight eighths' ? ' · ' + feel : '';
     const notes = info.beatmapName ? ' · beatMAP hits' : '';
     const partial = saved && (info.firstBeat !== 0 || info.endBeat !== info.beatsPerBar)
       ? ' · ' + (info.firstBeat + 1 === info.endBeat ? 'Beat ' + info.endBeat : 'Beats ' + (info.firstBeat + 1) + '–' + info.endBeat) : '';
@@ -143,7 +147,7 @@ function createNotationViewer(panel, { limit, saved = false }) {
         figures.set(measure.barIndex, draw(measure));
       }
       status.hidden = true;
-      print.disabled = false;
+      print.disabled = printing;
       showBeat();
     } catch (error) { reportError(error); }
   }
@@ -188,9 +192,20 @@ function createNotationViewer(panel, { limit, saved = false }) {
     follow.setAttribute('aria-pressed', follow.getAttribute('aria-pressed') !== 'true');
     showBeat();
   });
-  print.addEventListener('click', () => {
-    const label = view === 'tab' ? 'Tablature' : saved ? 'Sheet music' : 'Live sheet music';
-    printNotation('Doodle Jazz · ' + (saved ? 'Saved groove · ' : '') + label, figures);
+  print.addEventListener('click', async () => {
+    if (printing || !measures.length) return;
+    printing = true;
+    print.disabled = true;
+    try {
+      await printNotation(saved ? 'Doodle Jazz · Saved groove' : 'Doodle Jazz · Score & tablature', [...measures]);
+    } catch (error) {
+      console.error('Doodle Jazz could not prepare the print layout.', error);
+      status.hidden = false;
+      status.textContent = 'The print layout could not be prepared. Try again.';
+    } finally {
+      printing = false;
+      print.disabled = !figures.size;
+    }
   });
 
   return {

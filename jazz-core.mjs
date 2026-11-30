@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 /* Doodle Jazz. Original procedural composition and synthesized instruments. */
-import { validateJazzContext, validateJazzResult, validateJazzProgression } from './jazz-name-contract.mjs?v=3';
+import { validateJazzContext, validateJazzResult, validateJazzProgression } from './jazz-name-contract.mjs?v=4';
 import { DJ_GENRES, djGenreChart, genreMeter } from './jazz-genres.mjs?v=2';
-import { validJazzRequestId, validateJazzArrangement } from './jazz-radio-contract.mjs?v=2';
+import { validJazzRequestId, validateJazzArrangement } from './jazz-radio-contract.mjs?v=3';
 import { BEATMAP_RATE, validateBandBeatmap } from './beatmap/band-beatmap.mjs?v=6';
 import { JAZZ_DRUM_SLOTS, JAZZ_DRUM_TAKES } from './jazz-drum-sounds.mjs';
 const DJ_NOTES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
@@ -13,7 +13,8 @@ const DJ_CHORDS = {
 };
 const DJ_STYLES = DJ_GENRES;
 const DJ_DRUM_FALLBACK = { foot: 'hat', snare: 'brush', sweep: 'brush' };
-const DJ_COMPOSITION_FIELDS = ['style', 'tempo', 'swing', 'seed', 'newSet', 'beatsPerBar', 'phraseBars', 'beatPattern', 'beatOnly', 'keyRoot', 'favorLikes', 'favoriteProgressions'];
+const DJ_COMPOSITION_FIELDS = ['style', 'tempo', 'swing', 'seed', 'newSet', 'beatsPerBar', 'phraseBars',
+  'pianoStyle', 'bassStyle', 'beatPattern', 'beatOnly', 'keyRoot', 'favorLikes', 'favoriteProgressions'];
 const djClamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const djFreq = n => 440 * Math.pow(2, (n - 69) / 12);
 const DJ_MOTIFS = [[0, 2, 4, 2], [0, 3, 5, 3], [0, -2, -3, 0], [0, 2, 0, -2], [0, -1, 2, 0]];
@@ -48,6 +49,8 @@ const DJ_DANCE_FEELS = {
     drums: [['brush', [1, 3], .2], ['foot', [1, 3], .16]]
   }
 };
+const DJ_COMP_LENGTHS = { cool: 1.3, modal: 1.4, funk: .28, latin: .4, bossa: .56 };
+const DJ_BASS_LENGTHS = { cool: 1.7, modal: 1.7, funk: .45, bossa: 1.12 };
 
 // Thirds and sevenths (sixths on sixth chords) carry the harmony. Enumerate
 // nearby rootless shapes and keep common tones instead of jumping to fixed
@@ -230,6 +233,7 @@ class DJComposer {
     const change = this.pending; this.pending = null;
     const reset = (change.style && change.style !== this.config.style) || change.newSet
       || ['beatsPerBar', 'phraseBars', 'keyRoot'].some(key => Object.hasOwn(change, key) && change[key] !== this.config[key]);
+    if (change.pianoStyle !== this.config.pianoStyle) this.phrase = null;
     if (change.seed) {
       this.rng = new DJRandom(change.seed);
       this.drumFeel = new DJRandom(change.seed ^ 0x44d735ad);
@@ -311,10 +315,19 @@ class DJComposer {
     const nextChord = this.absoluteChord(chart[(this.bar + 1) % chart.length][0]);
     const phase = ['The melody', 'Piano wandering', 'A little breathing room', 'All together'][this.chorus % 4];
     const style = this.config.style, genre = DJ_STYLES[style];
-    const events = [], rng = this.rng, bossa = style === 'bossa';
-    const dance = DJ_DANCE_FEELS[style], keyboard = style === 'polka' ? 'accordion' : 'piano';
-    const callRhythms = DJ_GENRE_RHYTHMS[style] || DJ_CALL_RHYTHMS;
-    const seconds = 60 / this.config.tempo, swing = this.config.swing;
+    const { pianoStyle: pianoChoice, bassStyle: bassChoice, beatPattern, swing } = this.config;
+    const pianoStyle = pianoChoice === 'genre' ? style : pianoChoice;
+    const bassStyle = bassChoice === 'genre' ? style : bassChoice;
+    const drumStyle = beatPattern === 'genre' ? style : beatPattern;
+    const pianoSwing = pianoChoice === 'genre' ? swing : DJ_STYLES[pianoStyle].swing;
+    const bassSwing = bassChoice === 'genre' ? swing : DJ_STYLES[bassStyle].swing;
+    const drumSwing = beatPattern === 'genre' ? swing : DJ_STYLES[drumStyle].swing;
+    const events = [], rng = this.rng, seconds = 60 / this.config.tempo;
+    const pianoFeel = DJ_DANCE_FEELS[pianoStyle], bassFeel = DJ_DANCE_FEELS[bassStyle];
+    const compLength = pianoFeel?.compLength ?? DJ_COMP_LENGTHS[pianoStyle] ?? .72;
+    const bassLength = bassFeel?.bassLength ?? DJ_BASS_LENGTHS[bassStyle] ?? .9;
+    const keyboard = pianoStyle === 'polka' ? 'accordion' : 'piano';
+    const callRhythms = DJ_GENRE_RHYTHMS[pianoStyle] || DJ_CALL_RHYTHMS;
     const expand = (rhythm, cycle = 4) => {
       if (meter === cycle) return rhythm;
       const out = [];
@@ -326,11 +339,9 @@ class DJComposer {
       const rhythm = rng.pick(callRhythms);
       this.phrase = { rhythm: [...rhythm], callNotes: [], anchor: djClamp(this.lastMelody + rng.pick([-2, 0, 2]), 65, 75),
         delay: Math.min(0.018, seconds * (0.018 + rng.next() * 0.012)), level: 0.92 + rng.next() * 0.08 };
-      if (style === 'cool') this.phrase.anchor = djClamp(this.phrase.anchor, 67, 72);
+      if (pianoStyle === 'cool') this.phrase.anchor = djClamp(this.phrase.anchor, 67, 72);
     }
-    const drumStyle = this.config.beatPattern === 'genre' ? style : this.config.beatPattern;
-    const drumSwing = this.config.beatPattern === 'genre' ? swing : DJ_STYLES[drumStyle].swing;
-    const when = (beat, feel = swing) => {
+    const when = (beat, feel) => {
       const whole = Math.floor(beat), frac = beat - whole;
       return (whole + (frac <= 0.5 ? frac * 2 * feel : feel + (frac - 0.5) * 2 * (1 - feel))) * seconds;
     };
@@ -340,45 +351,45 @@ class DJComposer {
       // Bossa keeps its straight grid. These are compositional choices, not a
       // claim that one timing offset reproduces every musician's swing.
       if (beat >= meter) return;
-      const delay = !genre.straight && role === 'melody' && Number.isInteger(beat) ? this.phrase.delay : 0;
-      const time = when(beat) + delay + roll;
+      const delay = !DJ_STYLES[pianoStyle].straight && role === 'melody' && Number.isInteger(beat) ? this.phrase.delay : 0;
+      const time = when(beat, role === 'bass' ? bassSwing : pianoSwing) + delay + roll;
       const duration = meter === 4 ? Math.max(0.05, beats * seconds) : Math.min(Math.max(0.05, beats * seconds), meter * seconds - time);
       if (duration > 0) events.push({ instrument, role, note, beat, time, duration, velocity });
     };
     const at = beat => chords.findLast(c => c.start <= beat) || chords[0];
     // Sparse accompaniment answers in the lead's rests. The bossa pattern
     // retains its own interlocking rhythm rather than borrowing swing comping.
-    let compRhythm = bossa ? [0, 0.75, 1.5, 2.5, 3.25] : [[0.5, 3], [1, 3.5], [0, 2.75], [2, 3]][phraseBar];
-    if (style === 'bebop') compRhythm = [[0.5, 1.5, 2.5, 3.5], [0, 1.5, 3], [0.5, 2, 3.5], [1, 2.5, 3.5]][phraseBar];
-    else if (style === 'cool') compRhythm = [[0.5], [2.5], [0, 3], [2.5]][phraseBar];
-    else if (style === 'modal') compRhythm = [0, 2.5];
-    else if (style === 'latin') compRhythm = this.bar % 2 ? [0.5, 1, 1.5, 2.5, 3, 3.5] : [0, 0.5, 1.5, 2, 2.5, 3.5];
-    else if (style === 'funk') compRhythm = [0.25, 0.75, 1.75, 2.5, 3.25];
-    compRhythm = expand(dance?.comp ?? compRhythm, dance?.cycle);
+    let compRhythm = [[0.5, 3], [1, 3.5], [0, 2.75], [2, 3]][phraseBar];
+    if (pianoStyle === 'bossa') compRhythm = [0, 0.75, 1.5, 2.5, 3.25];
+    else if (pianoStyle === 'bebop') compRhythm = [[0.5, 1.5, 2.5, 3.5], [0, 1.5, 3], [0.5, 2, 3.5], [1, 2.5, 3.5]][phraseBar];
+    else if (pianoStyle === 'cool') compRhythm = [[0.5], [2.5], [0, 3], [2.5]][phraseBar];
+    else if (pianoStyle === 'modal') compRhythm = [0, 2.5];
+    else if (pianoStyle === 'latin') compRhythm = this.bar % 2 ? [0.5, 1, 1.5, 2.5, 3, 3.5] : [0, 0.5, 1.5, 2, 2.5, 3.5];
+    else if (pianoStyle === 'funk') compRhythm = [0.25, 0.75, 1.75, 2.5, 3.25];
+    compRhythm = expand(pianoFeel?.comp ?? compRhythm, pianoFeel?.cycle);
     for (const c of chords) {
       const rhythm = compRhythm.filter(b => b >= c.start && b < c.start + c.beats);
       if (!rhythm.length) continue;
-      const root = style === 'polka' ? this.nearestPitch(c.root, 59, 53, 64) : null;
+      const root = pianoStyle === 'polka' ? this.nearestPitch(c.root, 59, 53, 64) : null;
       const voicing = root === null ? djVoiceLead(c.root, c.quality, this.lastVoicing) :
         [root, root + DJ_CHORDS[c.quality][1], root + DJ_CHORDS[c.quality][2]];
       this.lastVoicing = voicing;
       for (const beat of rhythm) {
         let level = (beat >= 3 ? 0.21 : 0.16) * (this.chorus % 4 === 2 ? 0.8 : 1);
-        if (style === 'cool') level *= 0.7;
-        else if (style === 'modal') level *= 0.78;
-        else if (style === 'manouche' && beat % 2) level *= 1.4;
-        const duration = style === 'cool' ? 1.3 : style === 'modal' ? 1.4 : style === 'funk' ? 0.28 : style === 'latin' ? 0.4 : bossa ? 0.56 : 0.72;
-        voicing.forEach((note, i) => add(keyboard, note, beat, dance?.compLength ?? duration,
-          level * [0.88, 1, 0.8][i], 'piano', i * (style === 'manouche' ? .009 : .003)));
+        if (pianoStyle === 'cool') level *= 0.7;
+        else if (pianoStyle === 'modal') level *= 0.78;
+        else if (pianoStyle === 'manouche' && beat % 2) level *= 1.4;
+        voicing.forEach((note, i) => add(keyboard, note, beat, compLength,
+          level * [0.88, 1, 0.8][i], 'piano', i * (pianoStyle === 'manouche' ? .009 : .003)));
       }
     }
     // Keep the walking pulse during an answer. Give the bass one or two late pickups in the lower register.
-    const replyBeats = style !== 'polka' && phraseRole === 'answer' && this.phrase.callNotes.length > 1
+    const replyBeats = bassStyle !== 'polka' && phraseRole === 'answer' && this.phrase.callNotes.length > 1
       ? [meter - 1.5, meter - .5].filter(beat => beat >= meter / 2) : [];
     const replyNotes = this.phrase.callNotes.slice(-replyBeats.length - 1);
-    const bassPattern = dance?.bass ?? (style === 'cool' || style === 'modal' ? [0, 2] : style === 'latin' ? [0, 1.5, 2.5, 3.5] :
-      style === 'funk' ? [0, 0.75, 1.5, 2.75, 3.5] : bossa ? [0, 1.5, 2, 3.5] : [0, 1, 2, 3]);
-    const bassPulse = expand(bassPattern, dance?.cycle);
+    const bassPattern = bassFeel?.bass ?? (bassStyle === 'cool' || bassStyle === 'modal' ? [0, 2] : bassStyle === 'latin' ? [0, 1.5, 2.5, 3.5] :
+      bassStyle === 'funk' ? [0, 0.75, 1.5, 2.75, 3.5] : bassStyle === 'bossa' ? [0, 1.5, 2, 3.5] : [0, 1, 2, 3]);
+    const bassPulse = expand(bassPattern, bassFeel?.cycle);
     const bassBeats = replyBeats.length ? [...new Set([...bassPulse, ...replyBeats])].sort((a, b) => a - b) : bassPulse;
     bassBeats.forEach((beat, i) => {
       const pulseIndex = bassPulse.indexOf(beat), step = pulseIndex % bassPattern.length;
@@ -396,15 +407,15 @@ class DJComposer {
         return;
       }
       let pc = c.root;
-      if (style === 'modal') pc += i ? 7 : 0;
-      else if (style === 'cool') pc += i ? intervals[2] : 0;
-      else if (style === 'latin') pc = i === 3 ? nextChord.root : c.root + (i % 2 ? intervals[2] : 0);
-      else if (style === 'funk') pc += [0, 0, intervals[2], intervals[3], 12][step];
-      else if (style === 'polka') pc += (this.bar * bassPulse.length + pulseIndex) % 2 ? intervals[2] : 0;
-      else if (style === 'secondline') pc += [0, intervals[2], intervals[3], intervals[2]][step];
-      else if (style === 'manouche') pc += step ? intervals[2] : 0;
-      else if (bossa) pc += i % 2 ? intervals[2] : 0;
-      else if (!dance) {
+      if (bassStyle === 'modal') pc += i ? (style === 'modal' ? 7 : intervals[2]) : 0;
+      else if (bassStyle === 'cool') pc += i ? intervals[2] : 0;
+      else if (bassStyle === 'latin') pc = i === 3 ? nextChord.root : c.root + (i % 2 ? intervals[2] : 0);
+      else if (bassStyle === 'funk') pc += [0, 0, intervals[2], intervals[3], 12][step];
+      else if (bassStyle === 'polka') pc += (this.bar * bassPulse.length + pulseIndex) % 2 ? intervals[2] : 0;
+      else if (bassStyle === 'secondline') pc += [0, intervals[2], intervals[3], intervals[2]][step];
+      else if (bassStyle === 'manouche') pc += step ? intervals[2] : 0;
+      else if (bassStyle === 'bossa') pc += i % 2 ? intervals[2] : 0;
+      else if (!bassFeel) {
         if (meter === 4 ? pulseIndex === 3 : pulseIndex === bassPulse.length - 1) pc = nextChord.root + rng.pick([-1, 1]);
         else if (step === 1) pc += rng.pick([intervals[1], intervals[2]]);
         else if (step === 2) pc += rng.pick([0, intervals[2], intervals[3]]);
@@ -412,8 +423,7 @@ class DJComposer {
       let note = this.nearestPitch(pc, i === 0 ? 38 : this.lastBass, 33, 52);
       if (i === 0 && note > 45) note -= 12;
       this.lastBass = note;
-      const length = dance?.bassLength ?? (style === 'cool' || style === 'modal' ? 1.7 : style === 'funk' ? .45 : bossa ? 1.12 : .9);
-      add('bass', note, beat, replyBeats.length ? Math.min(length, span * .86) : length, [.76, .58, .68, .56, .64][pulseIndex % 5]);
+      add('bass', note, beat, replyBeats.length ? Math.min(bassLength, span * .86) : bassLength, [.76, .58, .68, .56, .64][pulseIndex % 5]);
     });
     // Four related bars: call, repeat its rhythm with a new ending, answer in
     // another direction/register, then a guide-tone cadence and real silence.
@@ -431,24 +441,25 @@ class DJComposer {
       const contour = (answer ? -1 : 1) * this.motif[i % this.motif.length];
       const target = djClamp(this.phrase.anchor + (answer ? 3 : 0) + contour, 60, 82);
       const tones = last && (phraseRole === 'repeat' || phraseRole === 'cadence') ? [intervals[1], intervals[3]] :
-        style === 'modal' ? [0, 2, 3, 5, 7, 9, 10] : style === 'funk' ? [0, 3, 5, 7, 10] : intervals;
+        pianoStyle === 'modal' ? (style === 'modal' ? [0, 2, 3, 5, 7, 9, 10] : [0, 2, intervals[1], 5, intervals[2], 9, intervals[3]]) :
+          pianoStyle === 'funk' ? (style === 'funk' ? [0, 3, 5, 7, 10] : [0, intervals[1], 5, intervals[2], intervals[3]]) : intervals;
       let choices = tones.map(t => this.nearestPitch(c.root + t, target, 60, 84));
       if (phraseRole === 'repeat' && last) {
         const endings = choices.filter(note => note !== this.phrase.callNotes[i]?.note);
         if (endings.length) choices = endings;
       }
       let note = choices.sort((a, b) => Math.abs(a - target) - Math.abs(b - target) || a - b)[0];
-      if (style === 'bebop' && !last && i % 2 === 1) {
+      if (pianoStyle === 'bebop' && !last && i % 2 === 1) {
         note = Math.min(84, this.nearestPitch(c.root + intervals[1], target, 60, 83) + 1);
       }
       if (phraseRole === 'call') this.phrase.callNotes[i] = { beat, note };
       this.lastMelody = note;
       let energy = [0.94, 1, 0.72, 0.9][this.chorus % 4];
-      if (style === 'cool') energy *= 0.72;
-      else if (style === 'modal') energy *= 0.85;
+      if (pianoStyle === 'cool') energy *= 0.72;
+      else if (pianoStyle === 'modal') energy *= 0.85;
       const accent = [1, 0.72, 0.9, 0.64][i];
-      const length = phraseRole === 'cadence' && last ? 0.65 : style === 'cool' ? 0.68 : style === 'modal' ? 0.95 :
-        style === 'funk' ? 0.25 : Number.isInteger(beat) ? 0.46 : 0.32;
+      const length = phraseRole === 'cadence' && last ? 0.65 : pianoStyle === 'cool' ? 0.68 : pianoStyle === 'modal' ? 0.95 :
+        pianoStyle === 'funk' ? 0.25 : Number.isInteger(beat) ? 0.46 : 0.32;
       add(keyboard, note, beat, length, 0.52 * energy * accent * this.phrase.level * (phraseRole === 'cadence' ? 0.82 : 1), 'melody');
     });
     const drum = (instrument, beat, level) => {
@@ -515,7 +526,7 @@ class DJComposer {
       fromFavorite: this.favorite !== null,
       phase: phase + ' · ' + phraseRole, phraseRole,
       lead: this.config.beatOnly ? 'drums' : replyBeats.length ? 'bass' : 'piano',
-      keyboard,
+      keyboard, pianoStyle, bassStyle, drumStyle, partSwing: { piano: pianoSwing, bass: bassSwing, drums: drumSwing },
       key: DJ_NOTES[this.tonic] + (style === 'modal' ? ' Dorian' : genre.mode === 'minor' ? ' minor' : ' major'), bar: this.bar + 1, bars: chart.length,
       chorus: this.chorus + 1, set: this.set,
       barIndex: this.barIndex++,
@@ -643,11 +654,12 @@ class DJRenderer {
     }
     if (data.playGroove) {
       try {
-        const { source, progression: requested, tempo, swing, beatsPerBar, beatOnly = false } = data.playGroove;
+        const { source, progression: requested, tempo, swing, beatsPerBar, beatOnly = false,
+          pianoStyle = 'genre', bassStyle = 'genre', beatPattern = 'genre' } = data.playGroove;
         const drumSource = savedDrumSource(source);
         const [progression] = djValidateFavoriteProgressions([{ ...requested, grooveId: drumSource.id }]);
         this.composer.configure({ newSet: true, playProgression: progression, style: progression.style,
-          tempo, swing, beatsPerBar, phraseBars: 8, keyRoot: progression.tonic, beatOnly });
+          tempo, swing, beatsPerBar, phraseBars: 8, keyRoot: progression.tonic, beatOnly, pianoStyle, bassStyle, beatPattern });
         this.pendingScene = null;
         this.tempoGlide = null;
         this.manualGroove = drumSource;
@@ -705,7 +717,7 @@ class DJRenderer {
     if (!data) return;
     const pan = rightData ? 0 : e.role === 'melody' ? 0.15 : e.role === 'piano' ? -0.27 : e.instrument === 'bass' ? -0.06 : 0.32;
     if (this.voices.length >= 72) this.voices.shift();
-    const shortChop = this.composer.config.style === 'manouche' && e.role === 'piano';
+    const shortChop = this.info?.pianoStyle === 'manouche' && e.role === 'piano';
     this.voices.push({ data, rightData, speed, position: 0, age: 0, duration: Math.floor(e.duration * this.rate),
       tail: Math.floor(this.rate * (e.instrument === 'piano' && !shortChop ? 0.23 : 0.07)),
       gain: e.velocity * gain, pitched,
@@ -746,7 +758,7 @@ class DJRenderer {
           }
           else this.notify({ partRejected: part.requestId, reason: 'SET_CHANGED' });
         }
-        const playedPart = this.activePart?.result || this.composer.favorite?.part;
+        const playedPart = this.activePart?.result || (bar.info.beatPattern === 'genre' ? this.composer.favorite?.part : null);
         if (this.beatmap) {
           const map = this.beatmap;
           const measure = map.order[this.beatmapBar];

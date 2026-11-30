@@ -7,11 +7,13 @@ export const JAZZ_HOUR = 3600000;
 export const JAZZ_CLIP_MAX_SECONDS = 64;
 export const JAZZ_METERS = Object.freeze([2, 3, 4, 5, 6, 7]);
 export const JAZZ_PHRASE_BARS = Object.freeze(['genre', 4, 8, 16, 32]);
-export const JAZZ_BEAT_PATTERNS = Object.freeze({
-  genre: 'Follow the genre', swing: 'Swing ride', cool: 'Quiet brushes', bossa: 'Bossa', latin: 'Latin clave', funk: 'Funk backbeat'
+export const JAZZ_PART_GENRES = Object.freeze({
+  genre: 'Follow band',
+  ...Object.fromEntries(DJ_GENRE_IDS.map(id => [id, DJ_GENRES[id].label]))
 });
 export const JAZZ_ARRANGEMENT_DEFAULTS = Object.freeze({
-  beatsPerBar: 4, phraseBars: 'genre', beatPattern: 'genre', beatOnly: false, keyRoot: 'auto', favorLikes: true
+  beatsPerBar: 4, phraseBars: 'genre', pianoStyle: 'genre', bassStyle: 'genre', beatPattern: 'genre',
+  beatOnly: false, keyRoot: 'auto', favorLikes: true
 });
 export const JAZZ_DEFAULT_SETTINGS = Object.freeze({ style: 'swing', tempo: 112, swing: 64, room: 35, piano: 82, bass: 90, drums: 68, ...JAZZ_ARRANGEMENT_DEFAULTS });
 export const validJazzRequestId = value => typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value);
@@ -21,7 +23,8 @@ export function validateJazzArrangement(value) {
   const out = { ...JAZZ_ARRANGEMENT_DEFAULTS };
   for (const key of Object.keys(out)) if (Object.hasOwn(value, key)) out[key] = value[key];
   if (!JAZZ_METERS.includes(out.beatsPerBar) || !JAZZ_PHRASE_BARS.includes(out.phraseBars)
-    || typeof out.beatPattern !== 'string' || !Object.hasOwn(JAZZ_BEAT_PATTERNS, out.beatPattern)
+    || ['pianoStyle', 'bassStyle', 'beatPattern'].some(key =>
+      typeof out[key] !== 'string' || !Object.hasOwn(JAZZ_PART_GENRES, out[key]))
     || typeof out.beatOnly !== 'boolean' || typeof out.favorLikes !== 'boolean'
     || !(out.keyRoot === 'auto' || Number.isInteger(out.keyRoot) && out.keyRoot >= 0 && out.keyRoot <= 11)) throw invalid('The Jazz arrangement settings are outside their range.');
   return out;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { DJRenderer } from './jazz-core.mjs?v=11';
-import { JAZZ_CLIP_MAX_SECONDS } from './jazz-radio-contract.mjs?v=2';
+import { DJRenderer } from './jazz-core.mjs?v=12';
+import { JAZZ_CLIP_MAX_SECONDS } from './jazz-radio-contract.mjs?v=3';
 import { captureJazzScore } from './jazz-score-clip.mjs';
 
 class DoodleJazzProcessor extends AudioWorkletProcessor {
@@ -47,9 +47,9 @@ class DoodleJazzProcessor extends AudioWorkletProcessor {
         role: event.role, instrument: event.instrument, note: event.note,
         beat: event.beat ?? event.time * beatsPerSecond, length: event.duration * beatsPerSecond
       }));
-      const { bar, barIndex, beatsPerBar, tempo, swing, key, beatOnly, beatmapName, chords, scoreNotes } = info;
+      const { bar, barIndex, beatsPerBar, tempo, swing, partSwing, key, beatOnly, beatmapName, chords, scoreNotes } = info;
       const frame = this.renderer.frame, endFrame = Math.ceil(this.renderer.nextBar);
-      this.scoreMeasures.push({ frame, endFrame, bar, barIndex, beatsPerBar, tempo, swing, key, beatOnly, beatmapName, chords, scoreNotes });
+      this.scoreMeasures.push({ frame, endFrame, bar, barIndex, beatsPerBar, tempo, swing, partSwing, key, beatOnly, beatmapName, chords, scoreNotes });
       const oldest = frame - this.ring.length / 2;
       while (this.scoreMeasures[0]?.endFrame <= oldest) this.scoreMeasures.shift();
     }
@@ -63,11 +63,12 @@ class DoodleJazzProcessor extends AudioWorkletProcessor {
     }
     const chords = this.chords.slice(-5);
     const { beatmap, info } = this.renderer, first = chords[0];
+    const { pianoStyle, bassStyle, beatPattern } = this.renderer.composer.config;
     const sameBeatmap = first.beatmapRevision === info.beatmapRevision && first.rememberedGrooveId === info.rememberedGrooveId;
     const groove = beatmap?.recipe ? {
       format: 'doodle-jazz-groove-v1', project: beatmap.recipe, program: beatmap.recipe.editor?.jazzProgram === true,
       startIndex: (sameBeatmap ? first.beatmapOrderIndex : info.beatmapOrderIndex) ?? 0,
-      tempo: info.tempo, swing: info.swing, beatsPerBar: info.beatsPerBar
+      tempo: info.tempo, swing: info.swing, beatsPerBar: info.beatsPerBar, pianoStyle, bassStyle, beatPattern
     } : null;
     this.capture = { chords, groove, start: chords[0].frame * 2, copied: 0 };
   }

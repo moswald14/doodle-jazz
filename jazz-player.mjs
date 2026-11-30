@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { DJ_NOTES, DJ_STYLES, DJRandom, djClamp, djMakeBank } from './jazz-core.mjs?v=11';
+import { DJ_NOTES, DJ_STYLES, DJRandom, djClamp, djMakeBank } from './jazz-core.mjs?v=12';
 import { genreMeter } from './jazz-genres.mjs?v=2';
 import { loadJazzRecordings } from './jazz-acoustic.mjs?v=2';
-import { JAZZ_SHUFFLE_FIELDS, djShuffleSettings, djTimeSeed } from './jazz-settings.mjs?v=3';
-import { makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=3';
-import { makeJazzStationLink, readJazzStationLink } from './jazz-station-link.mjs?v=2';
-import { createJazzStations } from './jazz-stations.mjs?v=2';
-import { createJazzBandUI } from './jazz-band-ui.mjs?v=9';
-import { createJazzSheetMusic } from './jazz-sheet-music.mjs?v=3';
+import { JAZZ_SHUFFLE_FIELDS, djShuffleSettings, djTimeSeed } from './jazz-settings.mjs?v=4';
+import { makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=4';
+import { makeJazzStationLink, readJazzStationLink } from './jazz-station-link.mjs?v=3';
+import { createJazzStations } from './jazz-stations.mjs?v=3';
+import { createJazzBandUI } from './jazz-band-ui.mjs?v=10';
+import { createJazzSheetMusic } from './jazz-sheet-music.mjs?v=4';
 import { parseJazzDotVoice } from './jazz-dot-voices.mjs';
-import { JAZZ_DEFAULT_SETTINGS, validateJazzArrangement } from './jazz-radio-contract.mjs?v=2';
-import { chordReceipt, downloadReceipt, encodeJazzWave, loadLearnedProgressions, loadSavedGroove, readLegacyProgressions, savePassage, showPassages } from './jazz-library.mjs?v=6';
+import { JAZZ_DEFAULT_SETTINGS, validateJazzArrangement } from './jazz-radio-contract.mjs?v=3';
+import { chordReceipt, downloadReceipt, encodeJazzWave, loadLearnedProgressions, loadSavedGroove, readLegacyProgressions, savePassage, showPassages } from './jazz-library.mjs?v=7';
 import { createListenerCounter } from './listener-analytics.mjs';
 import { BEATMAP_BYTE_LIMIT } from './beatmap/band-beatmap.mjs';
 import { prepareBeatmap } from './beatmap/render-request.mjs?v=9';
@@ -214,12 +214,14 @@ void (async () => {
     const tonic = entry.progression?.tonic ?? DJ_NOTES.indexOf(anchor.key.split(' ')[0]);
     const progression = { style: anchor.style, tonic, chords: entry.receipt.chords.map(({ root, quality }) => ({ root, quality })) };
     const beatOnly = entry.receipt.rhythmOnly === true;
+    const { pianoStyle, bassStyle, beatPattern } = validateJazzArrangement(groove);
     Object.assign(prefs, { style: progression.style, tempo: groove.tempo, swing: Math.round(groove.swing * 100),
-      beatsPerBar: groove.beatsPerBar, phraseBars: 8, keyRoot: progression.tonic, beatOnly });
+      beatsPerBar: groove.beatsPerBar, phraseBars: 8, keyRoot: progression.tonic, beatOnly, pianoStyle, bassStyle, beatPattern });
     paintPrefs();
     save();
     pendingShuffle = null;
-    node.port.postMessage({ playGroove: { source, progression, tempo: groove.tempo, swing: groove.swing, beatsPerBar: groove.beatsPerBar, beatOnly } });
+    node.port.postMessage({ playGroove: { source, progression, tempo: groove.tempo, swing: groove.swing,
+      beatsPerBar: groove.beatsPerBar, beatOnly, pianoStyle, bassStyle, beatPattern } });
     $('library-status').textContent = `${groove.project.name} starts on the next bar.`;
   }
   function spokenColor() { return tickAt().color.slice(1).split('').join(' '); }
@@ -338,7 +340,8 @@ void (async () => {
     if (!context) {
       $('player').dataset.genre = prefs.style;
       $('track-name').textContent = DJ_STYLES[prefs.style].name;
-      $('track-info').textContent = (prefs.style === 'polka' && !assignments.piano ? 'Accordion' : 'Piano') + ', upright bass & drums';
+      const pianoStyle = prefs.pianoStyle === 'genre' ? prefs.style : prefs.pianoStyle;
+      $('track-info').textContent = (pianoStyle === 'polka' && !assignments.piano ? 'Accordion' : 'Piano') + ', upright bass & drums';
       $('chord').textContent = '—';
       $('phrase-cue').hidden = true;
     }
@@ -393,7 +396,8 @@ void (async () => {
     const previouslyPlaying = lastInfo;
     lastInfo = info;
     if (info.style !== previouslyPlaying?.style) $('player').dataset.genre = info.style;
-    if (info.beat === 0 && (info.style !== previouslyPlaying?.style || info.rememberedGrooveId !== previouslyPlaying?.rememberedGrooveId)) {
+    if (info.beat === 0 && (info.pianoStyle !== previouslyPlaying?.pianoStyle ||
+      info.rememberedGrooveId !== previouslyPlaying?.rememberedGrooveId)) {
       paintBand();
     }
     if (chordHistory.at(-1)?.index !== info.chordIndex) {
@@ -462,7 +466,7 @@ void (async () => {
       if (token !== sessionToken) return;
       if (!ctx.audioWorklet) throw new Error('Open the HTTPS address for Doodle Jazz, then press Play.');
       const recordingLoad = loadJazzRecordings(ctx, recordings);
-      await ctx.audioWorklet.addModule(new URL('./jazz-worklet.mjs?v=13', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./jazz-worklet.mjs?v=14', import.meta.url));
       if (token !== sessionToken) return;
       if (!bank && parts.some(part => assignments[part])) {
         try { bank = await prepareBank(assignments); }

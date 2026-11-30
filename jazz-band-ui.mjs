@@ -1,21 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { djSuggestKey } from './jazz-settings.mjs?v=3';
+import { djSuggestKey } from './jazz-settings.mjs?v=4';
 import { listJazzDotVoices } from './jazz-dot-voices.mjs';
-import { JAZZ_BEAT_PATTERNS, JAZZ_METERS, JAZZ_PHRASE_BARS } from './jazz-radio-contract.mjs?v=2';
+import { JAZZ_PART_GENRES, JAZZ_METERS, JAZZ_PHRASE_BARS } from './jazz-radio-contract.mjs?v=3';
 
 const NOTES=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 export function createJazzBandUI({getSettings,getStation,changeSettings,action,request}) {
   const $=id=>document.getElementById(id), make=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
   const section=make('section');section.id='band-controls';section.className='band-controls';section.setAttribute('aria-label','Arrangement');
   const grid=make('div');grid.className='band-control-grid';section.append(grid);
-  function select(id,label,options) {
+  function select(id,label,options,parent=grid) {
     const box=make('div'), caption=make('label',label), control=make('select');control.id=id;caption.htmlFor=id;
     for(const [value,text]of options){const option=make('option',text);option.value=String(value);control.append(option);}
-    box.append(caption,control);grid.append(box);return control;
+    box.append(caption,control);parent.append(box);return control;
   }
   const meter=select('beats-per-bar','Beats per bar',JAZZ_METERS.map(n=>[n,`${n} beats`]));
   const phrase=select('phrase-bars','Phrase length',JAZZ_PHRASE_BARS.map(n=>[n,n==='genre'?'Follow the genre':`${n} bars`]));
-  const beat=select('beat-pattern','Drum pattern',Object.entries(JAZZ_BEAT_PATTERNS));
+  const genres = $('jazz-part-genres'), genreOptions = Object.entries(JAZZ_PART_GENRES);
+  const pianoGenre = select('piano-genre', 'Piano genre', genreOptions, genres);
+  const bassGenre = select('bass-genre', 'Bass genre', genreOptions, genres);
+  const beat = select('beat-pattern', 'Drum genre', genreOptions, genres);
   const mapOption=new Option('Saved beatMAP','beatmap');mapOption.hidden=true;beat.add(mapOption);
   const key=select('key-root','Key',[['auto','Let the band choose'],...NOTES.map((name,index)=>[index,name])]);
   const suggest=make('button','Suggest a key');suggest.type='button';suggest.id='suggest-key';key.after(suggest);
@@ -27,6 +30,8 @@ export function createJazzBandUI({getSettings,getStation,changeSettings,action,r
   const change=patch=>{if(!closed&&!working&&!externalBusy)changeSettings(patch);};
   meter.addEventListener('change',()=>change({beatsPerBar:Number(meter.value)}));
   phrase.addEventListener('change',()=>change({phraseBars:phrase.value==='genre'?'genre':Number(phrase.value)}));
+  pianoGenre.addEventListener('change', () => change({ pianoStyle: pianoGenre.value }));
+  bassGenre.addEventListener('change', () => change({ bassStyle: bassGenre.value }));
   beat.addEventListener('change',()=>{if (beat.value !== 'beatmap') change({beatPattern:beat.value});});
   key.addEventListener('change',()=>{if(closed||working||externalBusy)return;keyStatus.textContent='';change({keyRoot:key.value==='auto'?'auto':Number(key.value)});});
   beatOnly.addEventListener('change',()=>change({beatOnly:beatOnly.checked}));favor.addEventListener('change',()=>change({favorLikes:favor.checked}));
@@ -67,6 +72,7 @@ export function createJazzBandUI({getSettings,getStation,changeSettings,action,r
     const busy=externalBusy;
     mapOption.hidden=!station.beatmap;
     const values = [[meter,settings.beatsPerBar??4],[phrase,settings.phraseBars??'genre'],
+      [pianoGenre, settings.pianoStyle], [bassGenre, settings.bassStyle],
       [beat,station.beatmap?'beatmap':settings.beatPattern??'genre'],[key,settings.keyRoot??'auto']];
     for (const [control, value] of values) {
       if (control === beat || document.activeElement !== control) control.value = String(value);
@@ -79,7 +85,8 @@ export function createJazzBandUI({getSettings,getStation,changeSettings,action,r
     const health=station.voiceStatus;voiceHealth.textContent=health?.error||(health?.currentStage?'Speaking…':health?.lastSuccessAt?'Announcer ready.':'Uses an installed English voice when one is available.');
     const parts=station.playerVoices?.parts||{}, recordings=station.playerVoices?.recordings||{};
     const voices={ piano: 'Recorded grand piano', bass: 'Recorded upright bass', drums: 'Recorded jazz kit' };
-    const accordion = (station.info?.style ?? settings.style) === 'polka' && !parts.piano;
+    const pianoStyle = settings.pianoStyle === 'genre' ? settings.style : settings.pianoStyle;
+    const accordion = (station.info?.pianoStyle ?? pianoStyle) === 'polka' && !parts.piano;
     assigned.textContent=station.playerVoices?.error||['piano','bass','drums'].map(p =>
       p === 'piano' && accordion ? 'Keys: Accordion reeds'
         : `${p[0].toUpperCase()+p.slice(1)}: ${parts[p]?.name||(recordings[p]?voices[p]:'Original')}`).join(' · ');

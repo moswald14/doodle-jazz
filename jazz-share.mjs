@@ -1,26 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { validateRadioSettings } from './jazz-radio-contract.mjs?v=2';
+import { validateRadioSettings } from './jazz-radio-contract.mjs?v=3';
 
 const parameter = 'settings';
 const playback = ['muted', 'night', 'neverStop', 'voice'];
 const parts = ['piano', 'bass', 'drums'];
 const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const originalGenres = ['swing', 'blues', 'bossa', 'bebop', 'cool', 'modal', 'latin', 'funk'];
-const linkGenres = {
-  J1: originalGenres,
-  J2: [...originalGenres, 'polka', 'waltz', 'secondline', 'manouche']
-};
+const allGenres = [...originalGenres, 'polka', 'waltz', 'secondline', 'manouche'];
+const originalDrumPatterns = ['genre', 'swing', 'cool', 'bossa', 'latin', 'funk'];
+const partGenres = ['genre', ...allGenres];
+export const jazzSettingsCodeLength = 16;
 const range = (start, length) => Array.from({ length }, (_, i) => start + i);
 const percent = range(0, 101), toggle = [false, true];
 // Link formats depend on this order and these ranges.
-const fields = genres => [
-  ['style', genres],
+const fields = format => [
+  ['style', format === 'J1' ? originalGenres : allGenres],
   ['tempo', range(55, 126)], ['swing', range(50, 23)],
   ...['room', 'piano', 'bass', 'drums', 'volume'].map(key => [key, percent]),
   ['beatsPerBar', range(2, 6)], ['phraseBars', ['genre', 4, 8, 16, 32]],
-  ['keyRoot', ['auto', ...range(0, 12)]], ['beatPattern', ['genre', 'swing', 'cool', 'bossa', 'latin', 'funk']],
+  ['keyRoot', ['auto', ...range(0, 12)]], ['beatPattern', format === 'J3' ? partGenres : originalDrumPatterns],
   ...['beatOnly', 'favorLikes', ...playback, 'pianoMuted', 'bassMuted', 'drumsMuted'].map(key => [key, toggle]),
-  ['drumSource', ['beatmap', 'band']]
+  ['drumSource', ['beatmap', 'band']],
+  ...(format === 'J3' ? [['pianoStyle', partGenres], ['bassStyle', partGenres]] : [])
 ];
 
 function validateSettings(value) {
@@ -51,14 +52,14 @@ export function readJazzSettingsLink(address) {
     if (older.length > 2048) throw new Error('This settings link is too large.');
     return validateSettings(JSON.parse(older));
   }
-  const code = [...params.keys()].find(key => /^J[12]/.test(key));
+  const code = [...params.keys()].find(key => /^J[123]/.test(key));
   if (!code) return null;
-  if (!/^J[12][0-9A-Za-z]{1,12}$/.test(code)) throw new Error('Invalid settings code.');
+  if (!/^J(?:[12][0-9A-Za-z]{1,12}|3[0-9A-Za-z]{1,14})$/.test(code)) throw new Error('Invalid settings code.');
 
   let number = 0n;
   for (const digit of code.slice(2)) number = number * 62n + BigInt(alphabet.indexOf(digit));
   const unpacked = {};
-  const format = fields(linkGenres[code.slice(0, 2)]);
+  const format = fields(code.slice(0, 2));
   for (let i = format.length - 1; i >= 0; i--) {
     const [key, options] = format[i], radix = BigInt(options.length);
     unpacked[key] = options[Number(number % radix)];
@@ -72,9 +73,11 @@ export function readJazzSettingsLink(address) {
 export function makeJazzSettingsLink(address, prefs, drumSource) {
   const { trackMutes, ...settings } = validateSettings({ ...prefs, version: 1, drumSource });
   const values = { ...settings, pianoMuted: trackMutes.piano, bassMuted: trackMutes.bass, drumsMuted: trackMutes.drums };
-  const prefix = originalGenres.includes(settings.style) ? 'J1' : 'J2';
+  const mixedGenres = settings.pianoStyle !== 'genre' || settings.bassStyle !== 'genre'
+    || !originalDrumPatterns.includes(settings.beatPattern);
+  const prefix = mixedGenres ? 'J3' : originalGenres.includes(settings.style) ? 'J1' : 'J2';
   let number = 0n;
-  for (const [key, options] of fields(linkGenres[prefix])) {
+  for (const [key, options] of fields(prefix)) {
     const digit = options.indexOf(values[key]);
     if (digit < 0) throw new Error('This setting is outside this link format.');
     number = number * BigInt(options.length) + BigInt(digit);

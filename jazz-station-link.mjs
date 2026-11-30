@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=3';
-import { validateJazzProgression } from './jazz-name-contract.mjs?v=3';
+import { jazzSettingsCodeLength, makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=4';
+import { validateJazzProgression } from './jazz-name-contract.mjs?v=4';
 
 const prefix = 'S1';
 const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
@@ -78,7 +78,7 @@ export async function readJazzStationLink(address) {
     return bytes[offset++];
   };
   const size = next();
-  if (size < 3 || size > 14) throw invalid();
+  if (size < 3 || size > jazzSettingsCodeLength) throw invalid();
   url.search = String.fromCharCode(...Array.from({ length: size }, next));
   const settings = readJazzSettingsLink(url);
   const seed = (next() << 24 | next() << 16 | next() << 8 | next()) >>> 0, count = next();

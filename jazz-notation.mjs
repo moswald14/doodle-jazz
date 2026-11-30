@@ -18,6 +18,14 @@ const staves = [
 const midiKey = note => pitches[note % 12] + '/' + (Math.floor(note / 12) - 1);
 export const notationStep = (beat, total) => Math.min(total - 1, Math.max(0, Math.round(beat * stepsPerBeat)));
 
+export function writtenJazzPulse({ swing, partSwing, beatOnly, beatmapName }) {
+  if (beatOnly && beatmapName) return '';
+  const parts = beatOnly ? ['drums'] : beatmapName ? ['piano', 'bass'] : ['piano', 'bass', 'drums'];
+  const swingParts = parts.filter(part => (partSwing?.[part] ?? swing) > .505).length;
+  if (swingParts === 0) return 'Straight eighths';
+  return swingParts === parts.length ? 'Swing eighths' : 'Straight and swung eighths';
+}
+
 // Quantize written time while preserving each pitch and the start of each chord.
 // Swing, piano rolls and drum timing variations remain in the audio.
 export function writeJazzMeasure(notes, beatsPerBar) {
@@ -107,19 +115,18 @@ export function finishNotation(svg, info, { width, height, labels, stepX, cursor
   return { cursor, beatX: stepX.filter((_, step) => step % stepsPerBeat === 0), width };
 }
 
-export function drawJazzMeasure(VF, mount, info) {
+// Format each bar once so the staves and tablature can share the same note positions.
+export function prepareJazzStaves(VF, info, staffY, opening = true) {
   const { beatsPerBar: beats, scoreNotes, beatOnly } = info;
   const parts = beatOnly ? staves.slice(-1) : staves;
   const layout = writeJazzMeasure(scoreNotes, beats);
-  const x = 67, margin = 14, baseWidth = 132 + beats * 68, rowHeight = 94;
-  const renderer = new VF.Renderer(mount, VF.Renderer.Backends.SVG);
-  const ctx = renderer.getContext();
-  ctx.setFillStyle('#203b31');
-  ctx.setStrokeStyle('#35483c');
-  const ties = [], beams = [];
   const systems = parts.map(({ clef, voices, label }, i) => {
-    const stave = new VF.Stave(x, 50 + i * rowHeight, baseWidth - x - margin).addClef(clef);
-    if (i === 0) stave.addTimeSignature(beats + '/4');
+    const ties = [], beams = [];
+    const stave = new VF.Stave(0, staffY[i], 180);
+    if (opening) {
+      stave.addClef(clef);
+      if (i === 0) stave.addTimeSignature(beats + '/4');
+    } else stave.setBegBarType(VF.Barline.type.NONE);
     const notation = voices.map(role => makeVoice(VF, layout[role], role, clef, beats, ties));
     if (clef !== 'percussion') VF.Accidental.applyAccidentals(notation, 'C');
     for (const voice of notation) {
@@ -127,30 +134,69 @@ export function drawJazzMeasure(VF, mount, info) {
         groups: [new VF.Fraction(1, 4)], maintainStemDirections: true
       }));
     }
-    return { stave, notation, label };
+    return { stave, notation, label, beams, ties };
   });
-  const first = systems[0].stave, last = systems.at(-1).stave;
-  const start = Math.max(...systems.map(({ stave }) => stave.getNoteStartX())) + 4;
+  const first = systems[0].stave;
+  const inset = Math.max(...systems.map(({ stave }) => stave.getNoteStartX())) + 4;
   const gridNotes = Array.from({ length: beats * stepsPerBeat }, () => new VF.GhostNote('16').setStave(first));
   const anchor = new VF.Voice({ numBeats: beats, beatValue: 4 }).addTickables(gridNotes);
   const formatter = new VF.Formatter();
   for (const { notation } of systems) formatter.joinVoices(notation);
   const voices = [...systems.flatMap(({ notation }) => notation), anchor];
-  const width = Math.max(baseWidth, Math.ceil(start + formatter.preCalculateMinTotalWidth(voices) + 36));
-  renderer.resize(width, parts.length * rowHeight + 142);
-  const ink = ctx.openGroup();
-  for (const { stave } of systems) {
-    stave.setWidth(width - x - margin).setNoteStartX(start).setContext(ctx).draw();
+  const suggestedWidth = inset + formatter.preCalculateMinTotalWidth(voices) + 22;
+  const minWidth = inset + formatter.getMinTotalWidth() + 22;
+  return {
+    systems, inset, minWidth, suggestedWidth,
+    draw(ctx, x, width) {
+      for (const { stave } of systems) {
+        stave.setX(x).setWidth(width).setNoteStartX(x + inset).setContext(ctx);
+      }
+      formatter.format(voices, width - inset - 15, { context: ctx });
+      for (const staff of systems) {
+        staff.layer = ctx.openGroup();
+        staff.stave.draw();
+        for (const voice of staff.notation) voice.draw(ctx, staff.stave);
+        for (const beam of staff.beams) beam.setContext(ctx).draw();
+        for (const tie of staff.ties) tie.setContext(ctx).draw();
+        ctx.closeGroup();
+      }
+      return gridNotes.map(ghost => ghost.getAbsoluteX());
+    }
+  };
+}
+
+export function jazzStaffExtent(VF, { stave, notation, beams }) {
+  // SVG font boxes include whitespace around the music glyphs. Use the visible
+  // note and beam bounds to leave room for ledger lines without that padding.
+  let top = stave.getYForLine(0) - 9, bottom = stave.getYForLine(4) + 7;
+  const tickables = notation.flatMap(voice => voice.getTickables()).filter(note => note instanceof VF.StaveNote);
+  for (const mark of [...tickables, ...beams]) {
+    const box = mark.getBoundingBox();
+    top = Math.min(top, box.getY() - 4);
+    bottom = Math.max(bottom, box.getY() + box.getH() + 4);
   }
+  return { top, bottom };
+}
+
+export function drawJazzMeasure(VF, mount, info) {
+  const { beatsPerBar: beats, beatOnly } = info;
+  const x = 67, margin = 14, rowHeight = 94;
+  const prepared = prepareJazzStaves(VF, info, [50, 144, 238, 332]);
+  const { systems } = prepared;
+  const renderer = new VF.Renderer(mount, VF.Renderer.Backends.SVG);
+  const ctx = renderer.getContext();
+  ctx.setFillStyle('#203b31');
+  ctx.setStrokeStyle('#35483c');
+  const width = Math.max(132 + beats * 68, Math.ceil(x + margin + prepared.suggestedWidth));
+  renderer.resize(width, systems.length * rowHeight + 142);
+  const ink = ctx.openGroup();
+  const stepX = prepared.draw(ctx, x, width - x - margin);
+  const first = systems[0].stave, last = systems.at(-1).stave;
   if (!beatOnly) {
     new VF.StaveConnector(first, systems[1].stave).setType('brace').setContext(ctx).draw();
     new VF.StaveConnector(first, last).setType('singleLeft').setContext(ctx).draw();
     new VF.StaveConnector(first, last).setType('singleRight').setContext(ctx).draw();
   }
-  formatter.format(voices, width - start - 29, { context: ctx });
-  for (const { stave, notation } of systems) for (const voice of notation) voice.draw(ctx, stave);
-  for (const beam of beams) beam.setContext(ctx).draw();
-  for (const tie of ties) tie.setContext(ctx).draw();
   ctx.closeGroup();
   const extent = ink.getBBox();
   const top = beatOnly ? 14 : 42;
@@ -167,7 +213,6 @@ export function drawJazzMeasure(VF, mount, info) {
     labels.append(notationElement('text', { x: 11, y: stave.getYForLine(2) + shift + 3 }, label));
   }
   if (!beatOnly) labels.append(notationElement('text', { x: 11, y: first.getYForLine(2) + shift + rowHeight / 2 + 3 }, 'Piano'));
-  return finishNotation(svg, info, { width, height, labels,
-    stepX: gridNotes.map(ghost => ghost.getAbsoluteX()), cursorTop: top - 5,
+  return finishNotation(svg, info, { width, height, labels, stepX, cursorTop: top - 5,
     description: beatOnly ? 'drums' : 'piano, bass and drums' });
 }

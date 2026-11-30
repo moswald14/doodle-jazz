@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { DJ_GENRES as DJ_STYLES, genreMeter } from './jazz-genres.mjs?v=2';
-import { validateJazzArrangement } from './jazz-radio-contract.mjs?v=2';
+import { validateJazzArrangement } from './jazz-radio-contract.mjs?v=3';
 
 const styles = Object.freeze(Object.keys(DJ_STYLES));
 export const JAZZ_SHUFFLE_FIELDS = Object.freeze(['style', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { djMakeBank } from './jazz-core.mjs?v=11';
+import { djMakeBank } from './jazz-core.mjs?v=12';
 import { buildJazzDotBank } from './jazz-dot-voices.mjs';
 
 self.onmessage = ({ data }) => {

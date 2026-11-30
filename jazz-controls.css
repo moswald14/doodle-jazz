@@ -70,7 +70,9 @@ main { padding-top: 12px; }
 #jazz-controls .style { min-height: 40px; padding: 6px; justify-content: center; text-align: center; font-weight: 600; font-size: 12px; }
 #jazz-controls .style[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 #jazz-controls .band-controls, #jazz-controls .band-voices { border: 0; padding: 0; margin: 8px 0 13px; }
-#jazz-controls .band-control-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 5px 0 8px; }
+#jazz-controls .band-control-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 5px 0 8px; }
+#jazz-controls #jazz-part-genres { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 12px 0 0; }
+#jazz-part-genres label { margin-bottom: 4px; font-size: 12px; }
 #jazz-controls .band-control-grid select { min-height: 35px; padding: 5px; }
 #jazz-controls .band-toggle { display: inline-flex; margin: 6px 14px 6px 0; }
 #jazz-controls .band-controls p { margin: 5px 0; }
@@ -122,6 +124,11 @@ main { padding-top: 12px; }
   #jazz-controls { padding: 14px; }
   #jazz-controls .band-control-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .jazz-instrument-mix { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  #jazz-controls #jazz-part-genres { grid-template-columns: 1fr; gap: 6px; }
+  #jazz-part-genres > div { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 8px; align-items: center; }
+  #jazz-part-genres label { margin: 0; }
 }
 @media (max-width: 560px) {
   #player .transport { gap: 8px; flex-wrap: nowrap; }
