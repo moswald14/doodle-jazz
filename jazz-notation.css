@@ -37,8 +37,10 @@
   background: var(--ink);
   color: var(--paper);
 }
-#notation-status { margin: 0; color: var(--muted); }
-.notation-print-title { display: none; }
+[data-notation-status] { margin: 0; color: var(--muted); }
+.notation-print-page { display: none; }
+.saved-score { margin: 9px 0 0; }
+.saved-score .notation-actions button { font: 11px/1.3 var(--mono); }
 
 .notation-strip {
   position: relative;
@@ -108,13 +110,10 @@
 
 @media print {
   body.printing-jazz-score { background: white; color: black; }
-  body.printing-jazz-score > :not(main),
-  .printing-jazz-score main > :not(.notation-panel),
-  .printing-jazz-score .notation-panel > :not(.notation-strip, .notation-print-title) { display: none !important; }
-  .printing-jazz-score main { max-width: none; width: auto; margin: 0; padding: 0; }
-  .printing-jazz-score .notation-panel { margin: 0; padding: 0; border: 0; }
+  body.printing-jazz-score > :not(.notation-print-page) { display: none !important; }
+  .printing-jazz-score .notation-print-page { display: block; }
   .printing-jazz-score .notation-print-title { display: block; margin: 0 0 14px; font: 20pt Georgia, serif; }
-  .printing-jazz-score .notation-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+  .printing-jazz-score .notation-print-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .printing-jazz-score .notation-measure { width: auto; break-inside: avoid; border: 1px solid #bbb; background: white; }
   .printing-jazz-score .notation-cursor { display: none !important; }
 }

@@ -3,20 +3,19 @@ import { DJ_NOTES, DJ_STYLES, DJRandom, djClamp, djMakeBank } from './jazz-core.
 import { loadJazzRecordings } from './jazz-acoustic.mjs?v=2';
 import { JAZZ_SHUFFLE_FIELDS, djShuffleSettings, djTimeSeed } from './jazz-settings.mjs?v=2';
 import { makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=2';
-import { createJazzCastUI } from './jazz-cast.mjs';
-import { createJazzBandUI } from './jazz-band-ui.mjs?v=7';
-import { createJazzNamingUI } from './jazz-name-ui.mjs?v=4';
-import { createJazzBeatmapUI } from './jazz-beatmap-ui.mjs?v=10';
-import { createJazzSheetMusic } from './jazz-sheet-music.mjs?v=2';
+import { makeJazzStationLink, readJazzStationLink } from './jazz-station-link.mjs';
+import { createJazzStations } from './jazz-stations.mjs';
+import { createJazzBandUI } from './jazz-band-ui.mjs?v=8';
+import { createJazzSheetMusic } from './jazz-sheet-music.mjs?v=3';
 import { parseJazzDotVoice } from './jazz-dot-voices.mjs';
 import { JAZZ_DEFAULT_SETTINGS, validateJazzArrangement } from './jazz-radio-contract.mjs';
-import { chordReceipt, downloadReceipt, encodeJazzWave, loadLearnedProgressions, loadSavedGroove, readLegacyProgressions, rememberNamedProgression, savePassage, showPassages, syncPassage } from './jazz-library.mjs?v=4';
-import { connectJazzChain, jazzChainConnected } from './jazz-site.mjs?v=3';
+import { chordReceipt, downloadReceipt, encodeJazzWave, loadLearnedProgressions, loadSavedGroove, readLegacyProgressions, savePassage, showPassages } from './jazz-library.mjs?v=5';
 import { BEATMAP_BYTE_LIMIT } from './beatmap/band-beatmap.mjs';
 import { prepareBeatmap } from './beatmap/render-request.mjs?v=9';
+import { loadBeatmapProjects } from './beatmap/live-project.mjs';
 import { tickAt } from './core.mjs';
 
-(() => {
+void (async () => {
   const $ = id => document.getElementById(id), storageKey = 'doodle-jazz-browser-v1';
   const parts = ['piano', 'bass', 'drums'];
   const pianoPhrases = { call: 'Piano call', repeat: 'Piano repeats', answer: 'Piano reply', cadence: 'Piano cadence' };
@@ -39,17 +38,19 @@ import { tickAt } from './core.mjs';
       Object.assign(prefs, validateJazzArrangement(stored));
     }
   } catch (_) { /* Playback also works when browser storage is unavailable. */ }
-  let sharedSource, invalidSettingsLink = false;
+  let sharedStation, sharedSource, invalidSettingsLink = false;
   try {
-    const shared = readJazzSettingsLink(location.href);
+    if (location.search.startsWith('?S1')) sharedStation = await readJazzStationLink(location.href);
+    const shared = sharedStation?.settings ?? readJazzSettingsLink(location.href);
     if (shared) {
       const { drumSource, ...settings } = shared;
       sharedSource = drumSource;
       Object.assign(prefs, settings);
     }
+    if (sharedStation) favoriteProgressions = sharedStation.progressions;
   } catch { invalidSettingsLink = true; }
   try {
-    const stored = JSON.parse(localStorage.getItem('jazz-player-voices'));
+    const stored = sharedStation ? null : JSON.parse(localStorage.getItem('jazz-player-voices'));
     if (stored) for (const part of parts) if (stored[part]) assignments[part] = parseJazzDotVoice(stored[part]);
   } catch {}
   const save = () => { if (!sharedSource) try { localStorage.setItem(storageKey, JSON.stringify(prefs)); } catch {} };
@@ -62,52 +63,9 @@ import { tickAt } from './core.mjs';
   let pendingShuffle = null, previousSettings = null;
   let nextShuffleAt = 3600, capturePending = false, chordHistory = [];
   let voiceBusy = false, lastVoiceAt = null, voiceError = null;
-  const snapshots = new Map();
-  let drumSelection = { beatmap: null, beatmapRevision: 0 }, previewingBeatmap = false;
+  const drumSourceKey = 'doodle-jazz-drum-source-v1';
+  let drumSelection = { beatmap: null, beatmapRevision: 0 };
   const sheetMusic = createJazzSheetMusic();
-  const beatmap = createJazzBeatmapUI({
-    sharedSource,
-    choose(prepared, revision) {
-      const sourceChanged = Boolean(prepared) !== Boolean(drumSelection.beatmap);
-      drumSelection = { beatmap: prepared, beatmapRevision: revision };
-      node?.port.postMessage(drumSelection);
-      if (sourceChanged) {
-        paintBand();
-        naming.playbackChanged();
-      }
-    },
-    preview(active) {
-      if (active === previewingBeatmap) return;
-      previewingBeatmap = active;
-      masterVolume();
-    },
-    isStarted: () => Boolean(node)
-  });
-  const naming = createJazzNamingUI({
-    getPlayback: () => ({ session: sessionToken, state, beatmap: Boolean(drumSelection.beatmap || lastInfo?.rememberedGrooveId), info: state === 'playing' ? lastInfo : null }),
-    getSnapshot: () => new Promise((resolve, reject) => {
-      if (!node || state !== 'playing') { reject(new Error('Play Jazz before naming this set.')); return; }
-      const id = crypto.randomUUID();
-      const timeout = setTimeout(() => {
-        snapshots.delete(id);
-        reject(new Error('Let the trio play for a moment, then try again.'));
-      }, 3000);
-      snapshots.set(id, { resolve, reject, timeout });
-      node.port.postMessage({ nameSnapshot: id });
-    }),
-    applyResult(id, result, info) {
-      node?.port.postMessage({ jazzPart: { requestId: id, result, targetSet: info.set, targetSeed: info.seed } });
-    },
-    async rememberResult(id, musicalContext, result) {
-      learn(await rememberNamedProgression(id, musicalContext, result));
-    }
-  });
-  const casting = createJazzCastUI({ getPlayback: () => state, getSource: () => {
-    if (!context || !analyser || state !== 'playing') throw new Error('Play Jazz before casting.');
-    const sourceNode = analyser, destination = context.createMediaStreamDestination();
-    sourceNode.connect(destination);
-    return { stream: destination.stream, release() { try { sourceNode.disconnect(destination); } catch {} } };
-  } });
   const getStation = () => ({
     running: state === 'playing',
     info: lastInfo,
@@ -121,6 +79,7 @@ import { tickAt } from './core.mjs';
     getSettings: () => prefs,
     getStation,
     changeSettings(patch) {
+      if (Object.hasOwn(patch, 'beatPattern')) selectBandDrums();
       Object.assign(prefs, validateJazzArrangement({ ...prefs, ...patch }));
       paintPrefs();
       save();
@@ -143,24 +102,6 @@ import { tickAt } from './core.mjs';
       }
     }
   });
-  const chainForm = $('doodlechain-connect');
-  if (chainForm) {
-    $('doodlechain-status').textContent = jazzChainConnected ? 'Doodlechain paired.' : 'Pair your Keeper to sign saved grooves.';
-    chainForm.addEventListener('submit', async event => {
-      event.preventDefault();
-      const button = chainForm.querySelector('button');
-      const status = $('doodlechain-status');
-      button.disabled = true;
-      status.textContent = 'Checking your Keeper…';
-      try {
-        await connectJazzChain($('doodlechain-address').value.trim());
-        status.textContent = 'Doodlechain paired. New saves will be signed. Open your shelf to sign earlier saves.';
-        await showPassages(playSavedGroove);
-      } catch (error) {
-        status.textContent = error instanceof TypeError ? 'The Jazz-only address could not be reached.' : error.message;
-      } finally { button.disabled = false; }
-    });
-  }
   function playbackBank() {
     const voices = { ...bank };
     for (const part of ['piano', 'bass']) if (!assignments[part] && recordings[part]) voices[part] = recordings[part];
@@ -184,6 +125,34 @@ import { tickAt } from './core.mjs';
   }
   function paintBand() {
     band.paint(getStation(), prefs, state === 'starting');
+  }
+
+  async function openSavedDrums() {
+    let source = sharedSource;
+    if (!source) try { source = localStorage.getItem(drumSourceKey); } catch {}
+    if (source !== 'beatmap') return;
+    const { draft, applied } = loadBeatmapProjects();
+    const choices = [
+      draft && { project: draft, program: draft.editor?.jazzProgram === true },
+      applied, { project: null, program: false }
+    ];
+    for (const option of choices) if (option) {
+      try {
+        const map = await prepareBeatmap({ action: 'band', ...option });
+        if (!drumSelection.beatmapRevision) {
+          drumSelection = { beatmap: map, beatmapRevision: 1 };
+          paintBand();
+        }
+        return;
+      } catch {}
+    }
+  }
+
+  function selectBandDrums() {
+    if (!drumSelection.beatmap && !lastInfo?.rememberedGrooveId) return;
+    drumSelection = { beatmap: null, beatmapRevision: drumSelection.beatmapRevision + 1 };
+    if (!sharedSource) try { localStorage.setItem(drumSourceKey, 'band'); } catch {}
+    node?.port.postMessage(drumSelection);
   }
   async function prepareSavedDrums(id, groove) {
     const map = await prepareBeatmap({ action: 'band', project: groove.project, program: groove.program });
@@ -214,10 +183,18 @@ import { tickAt } from './core.mjs';
     node?.port.postMessage({ grooveMemory });
   }
 
-  function learn(progressions) {
-    favoriteProgressions = progressions;
+  function learn(progressions, favorite) {
+    if (sharedStation) {
+      if (!favorite) return;
+      const matches = entry => entry.style === favorite.style && entry.tonic === favorite.tonic &&
+        entry.chords.length === favorite.chords.length &&
+        entry.chords.every((chord, i) => chord.root === favorite.chords[i].root && chord.quality === favorite.chords[i].quality);
+      const previous = favoriteProgressions.find(matches);
+      const next = { ...favorite, weight: Math.min(100, (previous?.weight ?? 0) + 1) };
+      favoriteProgressions = [next, ...favoriteProgressions.filter(entry => entry !== previous)].slice(0, 32);
+    } else favoriteProgressions = progressions;
     node?.port.postMessage({ composition: { favoriteProgressions } });
-    grooveMemoryReady = prepareGrooveMemory(progressions, ++grooveMemoryRevision);
+    grooveMemoryReady = prepareGrooveMemory(favoriteProgressions, ++grooveMemoryRevision);
     paintBand();
   }
 
@@ -246,7 +223,7 @@ import { tickAt } from './core.mjs';
     $('clock-color').textContent = color;
   }
   function announce(text) {
-    if (!prefs.voice || previewingBeatmap || prefs.muted || !prefs.volume || !('speechSynthesis' in window)) return;
+    if (!prefs.voice || prefs.muted || !prefs.volume || !('speechSynthesis' in window)) return;
     const spokenVoice = speechSynthesis.getVoices().find(voice => voice.localService && /^en\b/i.test(voice.lang));
     if (!spokenVoice) {
       voiceError = 'This browser has no installed English speaking voice.';
@@ -281,7 +258,7 @@ import { tickAt } from './core.mjs';
       if (chord && index === recent.length - 1) cell.setAttribute('aria-current', 'true'); else cell.removeAttribute('aria-current');
     }
   }
-  async function keepPassage({ chords, groove, samples, sampleRate }) {
+  async function keepPassage({ chords, groove, score, samples, sampleRate }) {
     const receipt = chordReceipt(chords, sampleRate);
     if (groove) receipt.groove = groove;
     const audio = encodeJazzWave(samples, sampleRate);
@@ -296,17 +273,11 @@ import { tickAt } from './core.mjs';
         style: anchor.style, tonic: anchor.tonic,
         chords: (groove ? chords : chords.slice(from, to)).map(({ root, quality }) => ({ root, quality }))
       };
-      const { entry, progressions } = await savePassage(receipt, audio, candidate);
-      learn(progressions);
+      const { entry, progressions } = await savePassage(receipt, audio, candidate, score);
+      learn(progressions, entry.progression);
       const status = $('dig-status');
-      status.textContent = groove ? 'Saved the beatMAP and eight chords.' : candidate ? 'Saved eight chords.' : 'Beat saved in your shelf.';
+      status.textContent = 'Saved the recording, sheet music, and tabs' + (groove ? ' with the beatMAP.' : '.');
       void showPassages(playSavedGroove);
-      if (jazzChainConnected) {
-        void syncPassage(entry).then(learned => {
-          status.textContent = learned || receipt.rhythmOnly ? 'Saved and signed on Doodlechain.' : 'Doodlechain signed the passage. Retry band memory in your shelf.';
-          void showPassages(playSavedGroove);
-        }, error => { status.textContent = error.message || 'Saved in your shelf. Use Save to Doodlechain to retry.'; });
-      } else status.textContent += ' Doodlechain is disconnected.';
     } catch (error) {
       $('dig-status').textContent = error.message || 'This passage could not be saved in your browser.';
     } finally {
@@ -330,10 +301,8 @@ import { tickAt } from './core.mjs';
     $('live-label').textContent = playing ? 'ON & ON' : next === 'paused' ? 'TAKING FIVE' : next === 'starting' ? 'TUNING UP' : 'TAKE A SEAT';
     if (!playing) { $('signal').value = 0; document.querySelectorAll('.beat-dots i').forEach(e => e.classList.remove('active')); }
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = playing ? 'playing' : next === 'paused' ? 'paused' : 'none';
-    naming.playbackChanged();
     paintBand();
     paintKeepsakes();
-    casting.playbackChanged();
   }
   function paintPrefs() {
     for (const id of ['volume', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']) $(id).value = prefs[id];
@@ -341,7 +310,6 @@ import { tickAt } from './core.mjs';
     $('tempo-value').textContent = prefs.tempo + ' BPM';
     $('tempo').setAttribute('aria-valuetext', prefs.tempo + ' beats per minute');
     document.documentElement.classList.toggle('night', prefs.night);
-    beatmap.theme(prefs.night);
     $('night').setAttribute('aria-pressed', prefs.night);
     $('night').setAttribute('aria-label', prefs.night ? 'Brighten the room' : 'Dim the room');
     $('mute').setAttribute('aria-pressed', prefs.muted);
@@ -354,7 +322,7 @@ import { tickAt } from './core.mjs';
     document.querySelectorAll('[data-mute]').forEach(e => {
       const role = e.dataset.mute, muted = prefs.trackMutes[role];
       e.setAttribute('aria-pressed', muted); e.setAttribute('aria-label', (muted ? 'Unmute ' : 'Mute ') + role);
-      e.title = e.getAttribute('aria-label'); e.textContent = muted ? '+' : '−';
+      e.title = e.getAttribute('aria-label'); e.textContent = muted ? 'Unmute' : 'Mute';
     });
     if (!context) {
       $('player').dataset.genre = prefs.style;
@@ -370,9 +338,8 @@ import { tickAt } from './core.mjs';
     node?.port.postMessage({ levels });
   }
   function masterVolume() {
-    const silent = prefs.muted || previewingBeatmap;
-    if (context && master) master.gain.setTargetAtTime(silent ? 0 : Math.pow(prefs.volume / 100, 1.7) * 1.25, context.currentTime, previewingBeatmap ? 0.004 : 0.025);
-    if (silent || !prefs.volume) window.speechSynthesis?.cancel();
+    if (context && master) master.gain.setTargetAtTime(prefs.muted ? 0 : Math.pow(prefs.volume / 100, 1.7) * 1.25, context.currentTime, 0.025);
+    if (prefs.muted || !prefs.volume) window.speechSynthesis?.cancel();
   }
   function composition(change) {
     node?.port.postMessage({ composition: change });
@@ -392,24 +359,8 @@ import { tickAt } from './core.mjs';
   }
   function receive(info, token) {
     if (token !== sessionToken || !context) return;
-    if (Object.hasOwn(info, 'beatmapPlayhead')) { beatmap.playhead(info.beatmapPlayhead); return; }
     if (info.grooveError) { $('library-status').textContent = info.grooveError; return; }
-    if (info.nameSnapshot) {
-      const pending = snapshots.get(info.nameSnapshot);
-      if (pending) {
-        clearTimeout(pending.timeout);
-        snapshots.delete(info.nameSnapshot);
-        if (info.context) pending.resolve(info.context);
-        else pending.reject(new Error('Let the trio play for a moment, then try again.'));
-      }
-      return;
-    }
-    if (info.partApplied || info.partRejected) {
-      naming.receive(info);
-      return;
-    }
-    if (info.beatmapError) { beatmap.error(info.beatmapError, info.beatmapRevision); return; }
-    if (info.beatmapApplied) { beatmap.playing(info.beatmapApplied, info.beatmapRevision); return; }
+    if (info.beatmapError) { notice(info.beatmapError, true); return; }
     if (info.sceneApplied) {
       if (info.sceneApplied === pendingShuffle) {
         pendingShuffle = null; pendingChange = false;
@@ -428,21 +379,12 @@ import { tickAt } from './core.mjs';
     }
     if (!Number.isInteger(info.chordIndex)) return;
     sheetMusic.receive(info);
-    naming.receive(info);
     const previouslyPlaying = lastInfo;
     lastInfo = info;
     if (info.style !== previouslyPlaying?.style) $('player').dataset.genre = info.style;
     if (info.beat === 0 && info.rememberedGrooveId !== previouslyPlaying?.rememberedGrooveId) {
-      if (info.rememberedGrooveId) beatmap.remembered(info.beatmapName);
-      else if (!info.beatmapName) beatmap.bandPlaying();
       paintBand();
-      naming.playbackChanged();
     }
-    if (info.beatmapFinished && (!previouslyPlaying?.beatmapFinished || previouslyPlaying.beatmapRevision !== info.beatmapRevision)) {
-      if (info.rememberedGrooveId) beatmap.remembered(info.beatmapName, true);
-      else beatmap.finished(info.beatmapName, info.beatmapRevision);
-    }
-    if (!previouslyPlaying || previouslyPlaying.set !== info.set) naming.playbackChanged();
     if (chordHistory.at(-1)?.index !== info.chordIndex) {
       chordHistory.push({
         index: info.chordIndex, chord: info.chord, root: info.chordRoot, quality: info.chordQuality,
@@ -494,7 +436,7 @@ import { tickAt } from './core.mjs';
         paintState('playing'); notice('Settle in. The music keeps going until you stop it.');
         return;
       }
-      const seed = djTimeSeed();
+      const seed = sharedStation?.seed ?? djTimeSeed();
       sheetMusic.reset();
       paintState('starting'); notice('Getting the trio together…');
       const Audio = window.AudioContext || window.webkitAudioContext;
@@ -505,13 +447,13 @@ import { tickAt } from './core.mjs';
       if (token !== sessionToken) return;
       if (!ctx.audioWorklet) throw new Error('Open the HTTPS address for Doodle Jazz, then press Play.');
       const recordingLoad = loadJazzRecordings(ctx, recordings);
-      await ctx.audioWorklet.addModule(new URL('./jazz-worklet.mjs?v=11', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./jazz-worklet.mjs?v=12', import.meta.url));
       if (token !== sessionToken) return;
       if (!bank && parts.some(part => assignments[part])) {
         try { bank = await prepareBank(assignments); }
         catch (error) { $('dot-voice-status').textContent = error.message + ' Playing the original trio voices.'; }
       }
-      await beatmap.ready();
+      await initialDrums;
       await initialMemory;
       await grooveMemoryReady;
       const readyRecordings = await recordingLoad;
@@ -562,13 +504,8 @@ import { tickAt } from './core.mjs';
   }
   function stop() {
     sessionToken++;
-    void casting.stop(); pendingShuffle = null;
+    pendingShuffle = null;
     lastInfo = null;
-    for (const pending of snapshots.values()) {
-      clearTimeout(pending.timeout);
-      pending.reject(new Error('Play Jazz before naming this set.'));
-    }
-    snapshots.clear();
     nextShuffleAt = 3600;
     chordHistory = [];
     capturePending = false;
@@ -579,7 +516,6 @@ import { tickAt } from './core.mjs';
     context = node = master = wet = analyser = null;
     pendingChange = false;
     if (old && old.state !== 'closed') { old.onstatechange = null; old.close().catch(() => {}); }
-    beatmap.stopped();
     paintState('idle'); paintPrefs(); $('elapsed').textContent = '00:00'; $('position').textContent = 'THE ROOM IS YOURS';
     notice('The room is quiet. Come back anytime.');
   }
@@ -642,25 +578,41 @@ import { tickAt } from './core.mjs';
     if (!previousSettings) return;
     applySettings(previousSettings, 'Your previous settings'); previousSettings = null; $('undo-shuffle').hidden = true;
   });
-  $('copy-settings').addEventListener('click', async () => {
+  async function copyLink(label, buildLink) {
     const field = $('settings-link'), status = $('settings-link-status');
+    let link;
     try {
-      field.value = makeJazzSettingsLink(location.href, prefs, beatmap.source);
+      link = await buildLink();
     } catch {
-      status.textContent = 'Could not make a link for these settings.';
+      status.textContent = 'Could not make the ' + label.toLowerCase() + ' link.';
       return;
     }
+    const share = document.querySelector('.jazz-share-options');
+    share.open = false;
+    field.value = link;
     try {
-      await navigator.clipboard.writeText(field.value);
+      await navigator.clipboard.writeText(link);
       field.hidden = true;
-      status.textContent = 'Settings link copied.';
+      status.textContent = label + ' link copied.';
+      share.querySelector('summary').focus({ preventScroll: true });
     } catch {
       field.hidden = false;
       field.focus();
       field.select();
-      status.textContent = 'Copy the selected settings link.';
+      status.textContent = 'Copy the selected ' + label.toLowerCase() + ' link.';
     }
-  });
+  }
+  $('copy-settings').addEventListener('click', () =>
+    void copyLink('Settings', async () => {
+      await initialDrums;
+      return makeJazzSettingsLink(location.href, prefs, drumSelection.beatmap ? 'beatmap' : 'band');
+    }));
+  function stationLink(name = sharedStation?.name ?? '') {
+    const seed = lastInfo?.seed ?? sharedStation?.seed ?? djTimeSeed();
+    const settings = { ...prefs, trackMutes: { ...prefs.trackMutes } };
+    return initialMemory.then(() => makeJazzStationLink(location.href, settings, seed, favoriteProgressions, name));
+  }
+  $('copy-station').addEventListener('click', () => void copyLink('Station', () => stationLink()));
   $('mute').addEventListener('click', () => { prefs.muted = !prefs.muted; masterVolume(); paintPrefs(); save(); });
   $('night').addEventListener('click', () => { prefs.night = !prefs.night; paintPrefs(); save(); });
   for (const id of ['volume', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']) $(id).addEventListener('input', () => {
@@ -692,8 +644,7 @@ import { tickAt } from './core.mjs';
   if ('mediaSession' in navigator) for (const [action, handler] of [['play', play], ['pause', pause], ['stop', stopPlayback], ['nexttrack', newSet]]) {
     try { navigator.mediaSession.setActionHandler(action, handler); } catch (_) {}
   }
-  window.addEventListener('pagehide', () => { naming.dispose(); stop(); });
-  window.addEventListener('pageshow', event => { if (event.persisted) naming.resume(); });
+  window.addEventListener('pagehide', stop);
   function meterTick() {
     if (state === 'playing' && analyser && !document.hidden) {
       analyser.getFloatTimeDomainData(meterData);
@@ -708,9 +659,13 @@ import { tickAt } from './core.mjs';
   $('chord-library').hidden = false;
   paintClock();
   setInterval(paintClock, 1000);
-  const initialMemory = loadLearnedProgressions().then(learn, () => {});
+  const initialDrums = openSavedDrums();
+  const initialMemory = sharedStation ? Promise.resolve() : loadLearnedProgressions().then(learn, () => {});
+  createJazzStations(stationLink);
+  if (sharedStation?.name) $('stations-heading').textContent = 'Stations · ' + sharedStation.name;
   void showPassages(playSavedGroove);
   paintPrefs(); paintState('idle'); requestAnimationFrame(meterTick);
-  if (sharedSource) notice('Shared settings loaded. Press Play jazz to start.');
+  if (sharedStation) notice((sharedStation.name ? 'Station “' + sharedStation.name + '” loaded.' : 'Shared station loaded.') + ' Press Play jazz to start.');
+  else if (sharedSource) notice('Shared settings loaded. Press Play jazz to start.');
   if (invalidSettingsLink) notice('This settings link could not be loaded. Press Play jazz to start with your usual settings.', true);
 })();

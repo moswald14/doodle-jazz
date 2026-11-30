@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { DJRenderer } from './jazz-core.mjs?v=10';
 import { JAZZ_CLIP_MAX_SECONDS } from './jazz-radio-contract.mjs';
+import { captureJazzScore } from './jazz-score-clip.mjs';
 
 class DoodleJazzProcessor extends AudioWorkletProcessor {
   constructor(options) {
@@ -10,6 +11,7 @@ class DoodleJazzProcessor extends AudioWorkletProcessor {
     this.ring = new Int16Array(Math.ceil(sampleRate * JAZZ_CLIP_MAX_SECONDS) * 2);
     this.written = 0;
     this.chords = [];
+    this.scoreMeasures = [];
     this.capture = null;
     this.renderer.configure({ beatmap, beatmapRevision, grooveMemory });
     this.port.onmessage = ({ data }) => {
@@ -45,6 +47,11 @@ class DoodleJazzProcessor extends AudioWorkletProcessor {
         role: event.role, instrument: event.instrument, note: event.note,
         beat: event.beat ?? event.time * beatsPerSecond, length: event.duration * beatsPerSecond
       }));
+      const { bar, barIndex, beatsPerBar, tempo, swing, key, beatOnly, beatmapName, chords, scoreNotes } = info;
+      const frame = this.renderer.frame, endFrame = Math.ceil(this.renderer.nextBar);
+      this.scoreMeasures.push({ frame, endFrame, bar, barIndex, beatsPerBar, tempo, swing, key, beatOnly, beatmapName, chords, scoreNotes });
+      const oldest = frame - this.ring.length / 2;
+      while (this.scoreMeasures[0]?.endFrame <= oldest) this.scoreMeasures.shift();
     }
     this.port.postMessage(info);
   }
@@ -72,7 +79,10 @@ class DoodleJazzProcessor extends AudioWorkletProcessor {
       this.port.postMessage({ captureError: 'This passage ran long. Try again on a new chord.' });
       return;
     }
-    capture.samples ??= new Int16Array(capture.end - capture.start);
+    if (!capture.samples) {
+      capture.score = captureJazzScore(this.scoreMeasures, capture.start / 2, capture.end / 2, sampleRate);
+      capture.samples = new Int16Array(capture.end - capture.start);
+    }
     // Spread the copy over several renders to keep the playback thread responsive.
     const offset = (capture.start + capture.copied) % this.ring.length;
     const count = Math.min(8192, capture.samples.length - capture.copied, this.ring.length - offset);
@@ -80,7 +90,9 @@ class DoodleJazzProcessor extends AudioWorkletProcessor {
     capture.copied += count;
     if (capture.copied !== capture.samples.length) return;
     this.capture = null;
-    this.port.postMessage({ passage: { chords: capture.chords, groove: capture.groove, samples: capture.samples, sampleRate } }, [capture.samples.buffer]);
+    this.port.postMessage({
+      passage: { chords: capture.chords, groove: capture.groove, score: capture.score, samples: capture.samples, sampleRate }
+    }, [capture.samples.buffer]);
   }
   process(inputs, outputs) {
     const output = outputs[0];

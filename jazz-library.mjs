@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { DJ_NOTES, djValidateFavoriteProgressions } from './jazz-core.mjs?v=7';
 import { validateJazzProgression, validateJazzResult } from './jazz-name-contract.mjs?v=2';
-import { jazzChainConnected, sendPhraseToDoodlechain } from './jazz-site.mjs?v=3';
+import { createSavedJazzScore } from './jazz-sheet-music.mjs?v=3';
+import { JAZZ_SCORE_FORMAT } from './jazz-score-clip.mjs';
 
 const MAX_LIBRARY_BYTES = 64 * 1024 * 1024;
 const MAX_PASSAGES = 24;
@@ -132,15 +133,16 @@ export function downloadReceipt(receipt) {
   download(new Blob([JSON.stringify(receipt, null, 2) + '\n'], { type: 'application/json' }), 'doodle-jazz-chords.json');
 }
 
-export async function savePassage(receipt, audio, candidate) {
+export async function savePassage(receipt, audio, candidate, score) {
   const id = crypto.randomUUID();
   const progression = candidate && receipt.groove ? { ...candidate, grooveId: id } : candidate;
-  const entry = { id, receipt, audio, progression };
+  const scoreBytes = score ? new Blob([JSON.stringify(score)]).size : 0;
+  const entry = { id, receipt, audio, progression, ...(score ? { score, scoreBytes } : {}) };
   return useLibrary('readwrite', (store, done, fail, transaction) => {
     const request = store.getAll();
     request.onsuccess = () => {
       if (request.result.length >= MAX_PASSAGES ||
-          request.result.reduce((bytes, old) => bytes + old.audio.size, audio.size) > MAX_LIBRARY_BYTES) {
+          request.result.reduce((bytes, old) => bytes + old.audio.size + (old.scoreBytes || 0), audio.size + scoreBytes) > MAX_LIBRARY_BYTES) {
         fail(new Error('Your shelf is full. Download or remove a saved passage to make room.'));
         return;
       }
@@ -155,18 +157,6 @@ export function loadSavedGroove(id) {
     const request = store.get(id);
     request.onsuccess = () => done(request.result?.receipt.groove);
   });
-}
-
-export async function syncPassage(entry) {
-  const { receipt, learned } = await sendPhraseToDoodlechain(entry);
-  // A concurrent removal stays removed even if signing finished at the same time.
-  await useLibrary('readwrite', store => {
-    const request = store.get(entry.id);
-    request.onsuccess = () => {
-      if (request.result) store.put({ ...request.result, signedReceipt: receipt, learnedOnKeeper: learned });
-    };
-  });
-  return learned;
 }
 
 let renderVersion = 0;
@@ -211,6 +201,9 @@ export async function showPassages(playGroove) {
           card.append(groove);
         }
         card.append(title, audio, actions);
+        if (entry.score?.format === JAZZ_SCORE_FORMAT && entry.score.measures?.length) {
+          card.append(createSavedJazzScore(entry.score, audio));
+        }
         shelf.insertBefore(card, shelf.children[position] || null);
       }
       // Signing a receipt updates the actions without interrupting any replay.
@@ -237,14 +230,6 @@ export async function showPassages(playGroove) {
           { type: 'application/json' }), 'doodle-jazz-' + entry.id + '.beatmap.json'));
       }
       if (entry.signedReceipt) button('Doodlechain receipt', () => downloadReceipt(entry.signedReceipt));
-      const awaitingSignature = !entry.signedReceipt || (entry.progression && !entry.learnedOnKeeper);
-      if (jazzChainConnected && (entry.progression || entry.receipt.rhythmOnly) && awaitingSignature) {
-        const sync = button(entry.signedReceipt ? 'Retry band memory' : 'Save to Doodlechain', async () => {
-          sync.disabled = true;
-          try { await syncPassage(entry); await showPassages(playGroove); }
-          catch (error) { status.textContent = error.message; sync.disabled = false; }
-        });
-      }
       const remove = button('Remove', async () => {
         remove.disabled = true;
         try {

@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { drawJazzMeasure } from './jazz-notation.mjs?v=2';
 import { drawJazzTabMeasure } from './jazz-tablature.mjs';
+import { scorePosition } from './jazz-score-clip.mjs';
 
-const barsOnPage = 4;
 const waiting = 'Play jazz to see the score.';
+let pendingNotation;
 
 function loadNotation() {
   if (window.VexFlow) return document.fonts.ready.then(() => window.VexFlow);
-  return new Promise((resolve, reject) => {
+  pendingNotation ??= new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = new URL('./vendor/vexflow-bravura.js', import.meta.url).href;
     script.onload = async () => {
@@ -17,21 +18,44 @@ function loadNotation() {
     };
     script.onerror = () => { script.remove(); reject(new Error('The notation renderer could not be reached.')); };
     document.head.append(script);
-  });
+  }).finally(() => { pendingNotation = null; });
+  return pendingNotation;
 }
 
-export function createJazzSheetMusic() {
-  const panel = document.getElementById('sheet-music');
-  const strip = document.getElementById('notation-strip');
-  const status = document.getElementById('notation-status');
-  const follow = document.getElementById('notation-follow');
-  const print = document.getElementById('notation-print');
-  const printTitle = panel.querySelector('.notation-print-title');
+function printNotation(title, figures) {
+  if (document.body.classList.contains('printing-jazz-score')) return;
+  const page = document.createElement('section');
+  page.className = 'notation-print-page';
+  const heading = document.createElement('h2');
+  heading.className = 'notation-print-title';
+  heading.textContent = title;
+  const grid = document.createElement('div');
+  grid.className = 'notation-print-grid';
+  for (const { card } of figures.values()) {
+    const copy = card.cloneNode(true);
+    copy.classList.remove('notation-current');
+    grid.append(copy);
+  }
+  page.append(heading, grid);
+  document.body.append(page);
+  document.body.classList.add('printing-jazz-score');
+  window.addEventListener('afterprint', () => {
+    page.remove();
+    document.body.classList.remove('printing-jazz-score');
+  }, { once: true });
+  window.print();
+}
+
+function createNotationViewer(panel, { limit, saved = false }) {
+  const strip = panel.querySelector('.notation-strip');
+  const status = panel.querySelector('[data-notation-status]');
+  const follow = panel.querySelector('[data-notation-follow]');
+  const print = panel.querySelector('[data-notation-print]');
   const viewButtons = panel.querySelectorAll('[data-notation-view]');
   const figures = new Map();
   let view = 'sheet';
   let measures = [], engine = null, loading = false, failed = false;
-  let active = null, playing = false, printing = false;
+  let active = null, playing = false;
 
   function showBeat() {
     const current = active && figures.get(active.bar);
@@ -74,7 +98,9 @@ export function createJazzSheetMusic() {
     const details = document.createElement('span');
     const pulse = info.swing > .505 ? ' · Swing eighths' : '';
     const notes = info.beatmapName ? ' · beatMAP hits' : '';
-    details.textContent = (info.beatOnly ? 'Drum break' : info.key) + ' · ' + info.tempo + ' BPM' + pulse + notes;
+    const partial = saved && (info.firstBeat !== 0 || info.endBeat !== info.beatsPerBar)
+      ? ' · ' + (info.firstBeat + 1 === info.endBeat ? 'Beat ' + info.endBeat : 'Beats ' + (info.firstBeat + 1) + '–' + info.endBeat) : '';
+    details.textContent = (info.beatOnly ? 'Drum break' : info.key) + ' · ' + info.tempo + ' BPM' + pulse + notes + partial;
     caption.append(title, details);
     const mount = document.createElement('div');
     card.append(caption, mount);
@@ -91,7 +117,7 @@ export function createJazzSheetMusic() {
   }
 
   function paint() {
-    if (!panel.open || printing || !measures.length || failed) return;
+    if (!panel.open || !measures.length || failed) return;
     if (view === 'sheet' && !engine) {
       if (loading) return;
       loading = true;
@@ -127,14 +153,14 @@ export function createJazzSheetMusic() {
     loading = false;
     failed = true;
     status.hidden = false;
-    status.textContent = 'The score could not be displayed. Close and reopen Live sheet music to retry.';
+    status.textContent = 'The score could not be displayed. Close and reopen it to retry.';
   }
 
   function clearFigures() {
     figures.clear();
     strip.replaceChildren();
     strip.hidden = true;
-    status.textContent = waiting;
+    status.textContent = saved ? 'Preparing the score…' : waiting;
     status.hidden = false;
     print.disabled = true;
     failed = false;
@@ -151,7 +177,6 @@ export function createJazzSheetMusic() {
     const firstVisible = [...figures.values()].find(({ card }) => card.offsetLeft + card.offsetWidth > strip.scrollLeft);
     view = chosen;
     for (const option of viewButtons) option.setAttribute('aria-pressed', option === button);
-    printTitle.textContent = view === 'tab' ? 'Doodle Jazz · Tablature' : 'Doodle Jazz · Live sheet music';
     clearFigures();
     paint();
     if (firstVisible && (!playing || follow.getAttribute('aria-pressed') !== 'true')) {
@@ -164,15 +189,8 @@ export function createJazzSheetMusic() {
     showBeat();
   });
   print.addEventListener('click', () => {
-    printing = true;
-    document.body.classList.add('printing-jazz-score');
-    window.print();
-  });
-  window.addEventListener('afterprint', () => {
-    if (!printing) return;
-    printing = false;
-    document.body.classList.remove('printing-jazz-score');
-    paint();
+    const label = view === 'tab' ? 'Tablature' : saved ? 'Sheet music' : 'Live sheet music';
+    printNotation('Doodle Jazz · ' + (saved ? 'Saved groove · ' : '') + label, figures);
   });
 
   return {
@@ -180,18 +198,41 @@ export function createJazzSheetMusic() {
       active = { bar: info.barIndex, beat: info.beat };
       if (info.scoreNotes) {
         measures.push(info);
-        if (measures.length > barsOnPage) measures.shift();
+        if (measures.length > limit) measures.shift();
         paint();
-      } else if (panel.open && !printing) showBeat();
+      } else if (panel.open) showBeat();
     },
     state(value) {
       playing = value === 'playing';
-      if (panel.open && !printing) showBeat();
+      if (panel.open) showBeat();
     },
     reset() {
       measures = [];
       active = null;
       clearFigures();
+    },
+    setMeasures(value) {
+      measures = value;
+      paint();
+    },
+    setPlayhead(position, replaying) {
+      active = position;
+      playing = replaying;
+      if (panel.open) showBeat();
     }
   };
+}
+
+export function createJazzSheetMusic() {
+  return createNotationViewer(document.getElementById('sheet-music'), { limit: 4 });
+}
+
+export function createSavedJazzScore(score, audio) {
+  const panel = document.getElementById('saved-score-template').content.firstElementChild.cloneNode(true);
+  const viewer = createNotationViewer(panel, { limit: score.measures.length, saved: true });
+  viewer.setMeasures(score.measures);
+  const sync = () => viewer.setPlayhead(scorePosition(score, audio.currentTime), !audio.paused && !audio.ended);
+  for (const type of ['timeupdate', 'play', 'pause', 'seeked', 'ended']) audio.addEventListener(type, sync);
+  panel.addEventListener('toggle', sync);
+  return panel;
 }

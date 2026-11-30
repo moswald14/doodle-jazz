@@ -10,7 +10,7 @@ main { padding-top: 12px; }
   margin: 8px 0 14px;
 }
 .groove-actions p { margin: 0 0 0 6px; color: var(--muted); font-size: 12px; }
-.groove-actions button, .groove-shelf button, #jazz-controls .jazz-control-heading button {
+.groove-actions button, .groove-shelf button, .jazz-control-tools button, .jazz-share-options summary {
   border: 1px solid var(--line);
   border-radius: 5px;
   padding: 8px 12px;
@@ -29,15 +29,9 @@ main { padding-top: 12px; }
 .groove-shelf #saved-chords .jazz-tool-actions { flex-wrap: wrap; gap: 6px; }
 .groove-shelf #saved-chords button { margin: 0; }
 .groove-shelf .saved-passage h3 { font: 17px Georgia, serif; }
-.chain-connection form { padding: 4px 0; }
-.chain-connection label { display: block; margin-bottom: 6px; font-size: 12px; }
-.chain-connection form > div { display: flex; gap: 7px; }
-.chain-connection input { width: min(100%, 410px); min-width: 0; border: 1px solid var(--line); border-radius: 5px; padding: 7px; background: var(--white); color: var(--ink); }
-#doodlechain-status { color: var(--muted); }
-.jazz-service { margin: 22px 0; }
 
 #jazz-controls {
-  margin: 24px 0 10px;
+  margin: 0 0 20px;
   padding: 20px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -45,46 +39,94 @@ main { padding-top: 12px; }
   scroll-margin-top: 16px;
 }
 .jazz-control-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.jazz-control-heading .jazz-tool-actions { flex-wrap: wrap; }
+.jazz-control-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.jazz-control-tools #shuffle-settings { background: var(--ink); color: var(--paper); }
+.jazz-share-options { position: relative; text-align: left; }
+.jazz-share-options summary { list-style-position: inside; }
+.jazz-share-choices {
+  display: grid;
+  gap: 4px;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 2;
+  min-width: 150px;
+  padding: 6px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px #12191425;
+}
+.jazz-share-choices button { text-align: left; }
 #jazz-controls-title { margin: 0; font: 23px Georgia, serif; }
-#jazz-controls .section-heading { margin: 16px 0 8px; }
-#jazz-controls .section-heading h2, #jazz-controls h3 { margin: 0 0 8px; font: 16px Georgia, serif; }
+#jazz-controls h3 { margin: 0 0 8px; font: 16px Georgia, serif; }
 #jazz-controls #shuffle-info { color: var(--muted); font-size: 12px; }
 #jazz-controls #shuffle-info:empty { display: none; }
 #settings-link-status { margin: 8px 0; color: var(--muted); font-size: 12px; }
 #settings-link-status:empty { display: none; }
 #settings-link { width: 100%; padding: 8px; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 4px; }
+.jazz-genre-controls { margin-top: 16px; }
 #jazz-controls .styles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-#jazz-controls .style { min-height: 38px; padding: 8px; }
-#jazz-controls .style strong { font: 600 12px 'Segoe UI', Arial, sans-serif; }
-#jazz-controls .band-controls, #jazz-controls .band-voices { border: 0; padding: 0; margin: 16px 0; }
-#jazz-controls .band-control-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 8px 0; }
+#jazz-controls .style { min-height: 40px; padding: 6px; justify-content: center; text-align: center; font-weight: 600; font-size: 12px; }
+#jazz-controls .style[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+#jazz-controls .band-controls, #jazz-controls .band-voices { border: 0; padding: 0; margin: 8px 0 13px; }
+#jazz-controls .band-control-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 5px 0 8px; }
 #jazz-controls .band-control-grid select { min-height: 35px; padding: 5px; }
 #jazz-controls .band-toggle { display: inline-flex; margin: 6px 14px 6px 0; }
 #jazz-controls .band-controls p { margin: 5px 0; }
 #jazz-controls .band-controls p:empty { display: none; }
-.jazz-playback-options { border-block: 1px solid var(--line); }
+.jazz-control-options { max-width: none; text-align: left; border-top: 1px solid var(--line); }
+.jazz-control-options > summary { padding: 9px 0; font-size: 13px; font-weight: 600; }
+.jazz-control-options > summary:hover { color: var(--muted); }
+#stations-heading { overflow-wrap: anywhere; }
+.jazz-station-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 5px 8px;
+  max-width: 470px;
+  margin: 0 0 10px;
+}
+.jazz-station-row[hidden] { display: none; }
+.jazz-station-row label { grid-column: 1 / -1; font-size: 12px; }
+.jazz-station-row :is(input, select, button, a) {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 12px 'Segoe UI', Arial, sans-serif;
+}
+.jazz-station-row button { background: var(--ink); color: var(--paper); }
+.jazz-station-row a { text-decoration: none; }
+#station-status { margin: 0 0 10px; color: var(--muted); }
+#station-status:empty { display: none; }
 .jazz-playback-options #radio-tools { margin: 0; }
 .jazz-playback-options #radio-tools .jazz-tool { padding: 12px; }
-.jazz-slider-bank { padding-top: 16px; }
-.jazz-slider-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px 20px; }
+.jazz-quick-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin: 12px 0; }
+.jazz-control-card { padding: 11px 12px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); }
+.jazz-slider-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.jazz-instrument-mix { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 5px 0 10px; gap: 14px; }
 .jazz-slider { min-width: 0; }
-.jazz-slider .mix-head { gap: 6px; margin-bottom: 4px; }
+.jazz-slider .mix-head { gap: 4px 6px; margin-bottom: 0; flex-wrap: wrap; }
 .jazz-slider .mix-head output { margin-left: auto; white-space: nowrap; font: 11px var(--mono); }
-.jazz-slider input { display: block; width: 100%; accent-color: var(--ink); }
+.jazz-slider input { display: block; width: 100%; min-height: 24px; margin-inline: 0; accent-color: var(--ink); }
+.jazz-slider .mix-head button { border-radius: 4px; width: auto; height: auto; min-height: 25px; padding: 2px 7px; color: var(--ink); font-size: 11px; }
+.jazz-slider .mix-head button[aria-pressed="true"] { color: var(--paper); }
 
 @media (min-width: 900px) {
   #jazz-controls .styles { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
   #jazz-controls { padding: 14px; }
-  #jazz-controls .band-control-grid, .jazz-slider-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #jazz-controls .style { min-height: 37px; padding: 6px; }
-  #jazz-controls .style-indicator { display: none; }
+  #jazz-controls .band-control-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .jazz-instrument-mix { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
   #player .transport { gap: 8px; flex-wrap: nowrap; }
   #player .transport-left { width: auto; flex-wrap: wrap; gap: 6px; }
   #player .quiet-button { padding-inline: 8px; }
   .groove-actions p { flex-basis: 100%; margin: 1px 0 0; }
+  .jazz-quick-controls { grid-template-columns: 1fr; gap: 6px; }
 }
