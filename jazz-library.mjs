@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { DJ_NOTES, djValidateFavoriteProgressions } from './jazz-core.mjs?v=13';
 import { validateJazzProgression, validateJazzResult } from './jazz-name-contract.mjs?v=4';
-import { createSavedJazzScore } from './jazz-sheet-music.mjs?v=4';
+import { createSavedJazzScore } from './jazz-sheet-music.mjs?v=5';
 import { JAZZ_SCORE_FORMAT } from './jazz-score-clip.mjs';
 
 const MAX_LIBRARY_BYTES = 64 * 1024 * 1024;
@@ -129,10 +129,6 @@ export function chordReceipt(chords, sampleRate, date = new Date()) {
   };
 }
 
-export function downloadReceipt(receipt) {
-  download(new Blob([JSON.stringify(receipt, null, 2) + '\n'], { type: 'application/json' }), 'doodle-jazz-chords.json');
-}
-
 export async function savePassage(receipt, audio, candidate, score) {
   const id = crypto.randomUUID();
   const progression = candidate && receipt.groove ? { ...candidate, grooveId: id } : candidate;
@@ -218,7 +214,6 @@ export async function showPassages(playGroove) {
         return control;
       }
       button('Download audio', () => download(entry.audio, 'doodle-jazz-' + entry.id + '.wav'));
-      button('Chord receipt', () => downloadReceipt(entry.receipt));
       if (entry.receipt.groove) {
         const play = button('Play with band', async () => {
           play.disabled = true;
@@ -229,7 +224,6 @@ export async function showPassages(playGroove) {
         button('Download beatMAP', () => download(new Blob([JSON.stringify(entry.receipt.groove.project, null, 2)],
           { type: 'application/json' }), 'doodle-jazz-' + entry.id + '.beatmap.json'));
       }
-      if (entry.signedReceipt) button('Doodlechain receipt', () => downloadReceipt(entry.signedReceipt));
       const remove = button('Remove', async () => {
         remove.disabled = true;
         try {

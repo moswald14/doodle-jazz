@@ -11,9 +11,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231a3d34'/%3E%3Cpath d='M16 41C2 15 52 6 49 30S8 55 19 25 59 31 40 47 20 20 40 19' fill='none' stroke='%23e4b75f' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./jazz-theme.css">
 <link rel="stylesheet" href="./jazz.css?v=6">
-<link rel="stylesheet" href="./jazz-controls.css?v=7">
-<link rel="stylesheet" href="./jazz-stage.css?v=4">
-<link rel="stylesheet" href="./jazz-notation.css?v=4">
+<link rel="stylesheet" href="./jazz-controls.css?v=8">
+<link rel="stylesheet" href="./jazz-stage.css?v=5">
+<link rel="stylesheet" href="./jazz-notation.css?v=5">
 </head>
 <body>
 <header class="masthead">
@@ -31,6 +31,10 @@
       <div class="transport">
         <div class="transport-left">
           <button type="button" class="play" id="play"><svg id="play-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5 2.7L17 10 5 17.3Z"/></svg><span id="play-text">Play jazz</span></button>
+          <button type="button" class="quiet-button" id="dig-this" aria-label="I dig this!" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 10v10H3V10h4Zm0 8 3 2h7.3a2 2 0 0 0 2-1.6l1.5-7a2 2 0 0 0-2-2.4h-4.3l.6-3.4a2.4 2.4 0 0 0-2.2-2.8L7 10"/></svg>
+            <span>I dig this!</span>
+          </button>
           <button type="button" class="quiet-button" id="stop" aria-label="Stop jazz"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx=".8"/></svg>Stop</button>
           <button type="button" class="quiet-button" id="new-set" title="Start a fresh improvisation after this phrase"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M12.9 5A5.4 5.4 0 102 10M13 1.8v3.6H9.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>New set</button>
         </div>
@@ -47,11 +51,6 @@
     <div class="session"><div class="session-left"><span class="beat-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="position">THE ROOM IS YOURS</span></div><div class="session-right"><time id="elapsed" aria-label="Playback time">00:00</time><meter id="signal" min="0" max="1" value="0" aria-label="Audio output level"></meter></div></div>
   </section>
   <p class="notice" id="status" role="status" aria-live="polite">Press Play jazz to start.</p>
-  <div class="groove-actions">
-    <button type="button" id="dig-this" disabled>I dig this!</button>
-    <button type="button" id="chord-receipt" disabled>Chord receipt</button>
-    <p id="dig-status" role="status" aria-live="polite">Let four chords play, then save the groove.</p>
-  </div>
   <section id="jazz-controls" aria-labelledby="jazz-controls-title">
     <div class="jazz-control-heading">
       <h2 id="jazz-controls-title">Controls</h2>
@@ -68,16 +67,16 @@
       </div>
     </div>
     <section class="jazz-stations" aria-label="Stations">
-      <p id="stations-heading" class="station-loaded" hidden></p>
-      <form id="station-save" class="jazz-station-row">
-        <label for="station-name">Station name</label>
-        <input id="station-name" type="text" maxlength="48" autocomplete="off" required placeholder="Late-night swing">
-        <button id="station-save-button" type="submit">Save station</button>
-      </form>
-      <div id="saved-stations" class="jazz-station-row" hidden>
-        <label for="station-choice">Saved stations</label>
-        <select id="station-choice"></select>
-        <a id="station-open">Open station</a>
+      <div class="jazz-station-toolbar">
+        <span id="stations-heading" class="station-loaded" hidden></span>
+        <form id="station-save" class="jazz-station-row">
+          <input id="station-name" type="text" maxlength="48" autocomplete="off" aria-label="Station name" required placeholder="Station name">
+          <button id="station-save-button" type="submit">Save station</button>
+        </form>
+        <div id="saved-stations" class="jazz-station-row" hidden>
+          <select id="station-choice" aria-label="Saved stations"></select>
+          <a id="station-open">Open station</a>
+        </div>
       </div>
       <p id="station-status" role="status"></p>
     </section>
@@ -178,13 +177,34 @@
       <div id="jazz-arrangement"></div>
     </div>
     <div class="jazz-playback-bar">
-      <button type="button" id="never-stop" aria-pressed="false" title="Keep playing and shuffle every hour">Never stop</button>
+      <button type="button" id="never-stop" aria-pressed="false" title="Keep playing while this page is open">Listen forever</button>
+      <label class="shuffle-interval">Auto-shuffle
+        <select id="shuffle-interval">
+          <option value="0">Off</option>
+          <option value="5">Every 5 min</option>
+          <option value="15">Every 15 min</option>
+          <option value="30">Every 30 min</option>
+          <option value="60">Every hour</option>
+        </select>
+      </label>
       <label class="voice-switch"><input type="checkbox" id="voice-updates"> Announcer</label>
+      <details class="announcer-settings">
+        <summary>Voice settings</summary>
+        <div class="announcer-settings-fields">
+          <label>Voice <select id="announce-voice"><option value="">Device default</option></select></label>
+          <label class="announce-level">Voice volume <output id="announce-volume-value" for="announce-volume">100%</output>
+            <input id="announce-volume" type="range" min="0" max="100" value="100">
+          </label>
+          <label class="voice-switch"><input type="checkbox" id="announce-clock" checked> Read Doodle Clock color</label>
+          <label class="announce-signoff">Personal sign-off <input id="announce-signoff" type="text" autocomplete="off" maxlength="100" placeholder="Optional closing line"></label>
+          <button type="button" id="announce-preview">Preview voice</button>
+        </div>
+      </details>
       <p id="never-stop-status" role="status"></p>
       <p id="voice-status" role="status"></p>
     </div>
   </section>
-  <details id="sheet-music" class="notation-panel" open>
+  <details id="sheet-music" class="notation-panel">
     <summary>Live sheet music</summary>
     <div class="notation-actions">
       <div class="notation-views" role="group" aria-label="Score view">
@@ -193,6 +213,7 @@
       </div>
       <button type="button" id="notation-follow" data-notation-follow aria-pressed="true">Follow live</button>
       <button type="button" id="notation-print" data-notation-print disabled>Print score + tabs</button>
+      <button type="button" id="notation-print-tabs" data-notation-print="tabs" disabled>Print tabs</button>
     </div>
     <p id="notation-status" data-notation-status role="status">Play jazz to see the score.</p>
     <div id="notation-strip" class="notation-strip" role="region" aria-label="Four recent measures" tabindex="0" hidden></div>
@@ -207,6 +228,7 @@
         </div>
         <button type="button" data-notation-follow aria-pressed="true">Follow recording</button>
         <button type="button" data-notation-print disabled>Print score + tabs</button>
+        <button type="button" data-notation-print="tabs" disabled>Print tabs</button>
       </div>
       <p data-notation-status role="status">Preparing the score…</p>
       <div class="notation-strip" role="region" aria-label="Recorded measures" tabindex="0" hidden></div>
@@ -231,6 +253,6 @@
     <p>Doodle Jazz uses a new random ID each Eastern day to count one playback start per browser. The count begins when the music is playing with the volume on.</p>
   </details>
 </footer>
-<script type="module" src="./jazz-player.mjs?v=21"></script>
+<script type="module" src="./jazz-player.mjs?v=22"></script>
 </body>
 </html>

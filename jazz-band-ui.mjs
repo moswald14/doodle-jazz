@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { DJ_GENRES } from './jazz-genres.mjs?v=2';
-import { djSuggestKey, jazzInstrumentGenres, JAZZ_PART_STYLE_FIELDS } from './jazz-settings.mjs?v=6';
+import { djSuggestKey, jazzInstrumentGenres, JAZZ_PART_STYLE_FIELDS } from './jazz-settings.mjs?v=7';
 import { JAZZ_METERS, JAZZ_PHRASE_BARS } from './jazz-radio-contract.mjs?v=3';
 
 const notes = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];

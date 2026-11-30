@@ -2,15 +2,7 @@
 .masthead .wordmark { margin: 0; font-family: inherit; }
 main { padding-top: 12px; }
 .transport > #mute { flex: none; }
-.groove-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 8px 0 14px;
-}
-.groove-actions p { margin: 0 0 0 6px; color: var(--muted); font-size: 12px; }
-.groove-actions button, .groove-shelf button, .jazz-control-tools button, .jazz-share-options summary {
+.groove-shelf button, .jazz-control-tools button, .jazz-share-options summary {
   border: 1px solid var(--line);
   border-radius: 5px;
   padding: 8px 12px;
@@ -18,8 +10,7 @@ main { padding-top: 12px; }
   color: var(--ink);
   font: 12px 'Segoe UI', Arial, sans-serif;
 }
-.groove-actions #dig-this { border-color: var(--gold); background: var(--gold); color: #292314; font-weight: 600; }
-.groove-actions #dig-this:disabled { opacity: .65; cursor: default; }
+#status.notice { margin: 9px 2px 10px; }
 .groove-shelf { margin: -8px 0 22px; }
 .groove-shelf details { max-width: none; text-align: left; }
 .groove-shelf details + details { border-top: 1px solid var(--line); }
@@ -74,20 +65,22 @@ main { padding-top: 12px; }
 #jazz-controls .style[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
 .jazz-stations { margin: 12px 0 14px; border-block: 1px solid var(--line); padding: 9px 0; }
-.station-loaded { margin: 0 0 6px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.jazz-station-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 9px; }
+.station-loaded { min-width: 0; max-width: 24ch; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .jazz-station-row {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: stretch;
-  gap: 8px;
-  max-width: 550px;
+  gap: 6px;
+  flex: 1 1 230px;
+  min-width: 0;
+  max-width: 410px;
   margin: 0;
 }
 .jazz-station-row[hidden] { display: none; }
-.jazz-station-row + .jazz-station-row { margin-top: 6px; }
-.jazz-station-row label { align-self: center; font-size: 12px; }
 .jazz-station-row :is(input, select, button, a) {
   min-width: 0;
+  height: 34px;
   border: 1px solid var(--line);
   border-radius: 5px;
   padding: 8px;
@@ -96,7 +89,7 @@ main { padding-top: 12px; }
   font: 12px 'Segoe UI', Arial, sans-serif;
 }
 .jazz-station-row button { background: var(--ink); color: var(--paper); }
-.jazz-station-row a { text-decoration: none; }
+.jazz-station-row a { display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
 #station-status { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
 #jazz-controls p:empty { display: none; }
 .jazz-quick-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin: 10px 0 0; }
@@ -126,7 +119,7 @@ main { padding-top: 12px; }
 }
 .jazz-instrument .mix-head button[aria-pressed="true"], .jazz-playback-bar button[aria-pressed="true"],
 .key-wheel-tools button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--paper); }
-.jazz-instrument select, .key-wheel-center select {
+.jazz-instrument select, .key-wheel-center select, .shuffle-interval select, .announcer-settings-fields :is(select, input[type=text]) {
   width: 100%;
   min-width: 0;
   min-height: 31px;
@@ -185,6 +178,28 @@ main { padding-top: 12px; }
 .band-controls p { text-align: center; }
 .jazz-playback-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; border-top: 1px solid var(--line); margin-top: 11px; padding-top: 9px; }
 .jazz-playback-bar p { margin: 0; }
+.shuffle-interval { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.shuffle-interval select { width: auto; }
+.announcer-settings { max-width: none; margin: 0; text-align: left; }
+.announcer-settings summary { cursor: pointer; padding: 4px 0; color: var(--ink); font-size: 12px; }
+.announcer-settings[open] { flex: 1 0 100%; }
+.announcer-settings-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 3px;
+  padding: 9px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font-size: 12px;
+}
+.announcer-settings-fields select, .announcer-settings-fields input[type=text] { margin-top: 4px; }
+.announce-level output { float: right; font: 11px var(--mono); }
+.announce-level input { display: block; width: 100%; height: 25px; margin: 4px 0 0; accent-color: var(--ink); }
+.announce-signoff { grid-column: span 2; }
+.announcer-settings-fields button { justify-self: start; align-self: end; min-height: 31px; }
 .jazz-slider { min-width: 0; }
 .jazz-slider .mix-head { gap: 4px 6px; margin-bottom: 0; flex-wrap: wrap; }
 .jazz-slider .mix-head output { margin-left: auto; white-space: nowrap; font: 11px var(--mono); }
@@ -196,12 +211,15 @@ main { padding-top: 12px; }
 @media (min-width: 800px) {
   .jazz-control-layout { grid-template-columns: minmax(0, 1fr) minmax(252px, 280px); align-items: start; }
 }
+@media (min-width: 740px) {
+  .jazz-station-toolbar { flex-wrap: nowrap; }
+}
 @media (max-width: 700px) {
   #jazz-controls { padding: 14px; }
 }
 @media (max-width: 500px) {
-  .jazz-station-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 7px; }
-  .jazz-station-row label { grid-column: 1 / -1; }
+  .station-loaded { flex-basis: 100%; max-width: 100%; }
+  .announcer-settings-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .jazz-instrument-mix { grid-template-columns: 1fr; gap: 5px; }
   .jazz-instrument { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); align-items: center; column-gap: 8px; }
   .instrument-level { grid-column: 1 / -1; }
@@ -210,6 +228,5 @@ main { padding-top: 12px; }
   #player .transport { gap: 8px; flex-wrap: nowrap; }
   #player .transport-left { width: auto; flex-wrap: wrap; gap: 6px; }
   #player .quiet-button { padding-inline: 8px; }
-  .groove-actions p { flex-basis: 100%; margin: 1px 0 0; }
   .jazz-quick-controls { grid-template-columns: 1fr; gap: 6px; }
 }

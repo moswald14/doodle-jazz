@@ -23,8 +23,28 @@ function loadNotation() {
   return pendingNotation;
 }
 
-async function printNotation(title, measures) {
-  const VF = await loadNotation();
+function measureCard(info) {
+  const card = document.createElement('figure');
+  card.className = 'notation-measure';
+  card.dataset.barIndex = info.barIndex;
+  const caption = document.createElement('figcaption');
+  const label = document.createElement('strong');
+  label.textContent = 'Measure ' + info.bar;
+  const details = document.createElement('span');
+  const feel = writtenJazzPulse(info);
+  const pulse = feel && feel !== 'Straight eighths' ? ' · ' + feel : '';
+  const notes = info.beatmapName ? ' · beatMAP hits' : '';
+  const partial = info.firstBeat !== undefined && (info.firstBeat !== 0 || info.endBeat !== info.beatsPerBar)
+    ? ' · ' + (info.firstBeat + 1 === info.endBeat ? 'Beat ' + info.endBeat : 'Beats ' + (info.firstBeat + 1) + '–' + info.endBeat) : '';
+  details.textContent = (info.beatOnly ? 'Drum break' : info.key) + ' · ' + info.tempo + ' BPM' + pulse + notes + partial;
+  caption.append(label, details);
+  const mount = document.createElement('div');
+  card.append(caption, mount);
+  return { card, mount };
+}
+
+async function printNotation(title, measures, tabsOnly) {
+  const VF = tabsOnly ? null : await loadNotation();
   if (document.body.classList.contains('printing-jazz-score')) return;
   const page = document.createElement('section');
   page.className = 'notation-print-page';
@@ -38,7 +58,16 @@ async function printNotation(title, measures) {
     document.body.classList.remove('printing-jazz-score');
   };
   try {
-    drawJazzPrintScore(VF, page, measures);
+    if (tabsOnly) {
+      const grid = document.createElement('div');
+      grid.className = 'notation-print-tab-grid';
+      page.append(grid);
+      for (const measure of measures) {
+        const { card, mount } = measureCard(measure);
+        grid.append(card);
+        drawJazzTabMeasure(mount, measure);
+      }
+    } else drawJazzPrintScore(VF, page, measures);
     document.body.classList.add('printing-jazz-score');
     window.addEventListener('afterprint', clean, { once: true });
     window.print();
@@ -53,12 +82,15 @@ function createNotationViewer(panel, { limit, saved = false }) {
   const strip = panel.querySelector('.notation-strip');
   const status = panel.querySelector('[data-notation-status]');
   const follow = panel.querySelector('[data-notation-follow]');
-  const print = panel.querySelector('[data-notation-print]');
+  const printButtons = panel.querySelectorAll('[data-notation-print]');
   const viewButtons = panel.querySelectorAll('[data-notation-view]');
   const figures = new Map();
   let view = 'sheet';
   let measures = [], engine = null, loading = false, failed = false;
   let active = null, playing = false, printing = false;
+  function paintPrintButtons() {
+    for (const button of printButtons) button.disabled = printing || !figures.size;
+  }
 
   function showBeat() {
     const current = active && figures.get(active.bar);
@@ -92,22 +124,7 @@ function createNotationViewer(panel, { limit, saved = false }) {
   }
 
   function draw(info) {
-    const card = document.createElement('figure');
-    card.className = 'notation-measure';
-    card.dataset.barIndex = info.barIndex;
-    const caption = document.createElement('figcaption');
-    const title = document.createElement('strong');
-    title.textContent = 'Measure ' + info.bar;
-    const details = document.createElement('span');
-    const feel = writtenJazzPulse(info);
-    const pulse = feel && feel !== 'Straight eighths' ? ' · ' + feel : '';
-    const notes = info.beatmapName ? ' · beatMAP hits' : '';
-    const partial = saved && (info.firstBeat !== 0 || info.endBeat !== info.beatsPerBar)
-      ? ' · ' + (info.firstBeat + 1 === info.endBeat ? 'Beat ' + info.endBeat : 'Beats ' + (info.firstBeat + 1) + '–' + info.endBeat) : '';
-    details.textContent = (info.beatOnly ? 'Drum break' : info.key) + ' · ' + info.tempo + ' BPM' + pulse + notes + partial;
-    caption.append(title, details);
-    const mount = document.createElement('div');
-    card.append(caption, mount);
+    const { card, mount } = measureCard(info);
     strip.append(card);
     try {
       const geometry = view === 'tab' ? drawJazzTabMeasure(mount, info) : drawJazzMeasure(engine, mount, info);
@@ -147,7 +164,7 @@ function createNotationViewer(panel, { limit, saved = false }) {
         figures.set(measure.barIndex, draw(measure));
       }
       status.hidden = true;
-      print.disabled = printing;
+      paintPrintButtons();
       showBeat();
     } catch (error) { reportError(error); }
   }
@@ -166,7 +183,7 @@ function createNotationViewer(panel, { limit, saved = false }) {
     strip.hidden = true;
     status.textContent = saved ? 'Preparing the score…' : waiting;
     status.hidden = false;
-    print.disabled = true;
+    paintPrintButtons();
     failed = false;
   }
 
@@ -192,19 +209,21 @@ function createNotationViewer(panel, { limit, saved = false }) {
     follow.setAttribute('aria-pressed', follow.getAttribute('aria-pressed') !== 'true');
     showBeat();
   });
-  print.addEventListener('click', async () => {
+  for (const print of printButtons) print.addEventListener('click', async () => {
     if (printing || !measures.length) return;
     printing = true;
-    print.disabled = true;
+    paintPrintButtons();
     try {
-      await printNotation(saved ? 'Doodle Jazz · Saved groove' : 'Doodle Jazz · Score & tablature', [...measures]);
+      const tabsOnly = print.dataset.notationPrint === 'tabs';
+      const title = tabsOnly ? 'Doodle Jazz · Tablature' : saved ? 'Doodle Jazz · Saved groove' : 'Doodle Jazz · Score & tablature';
+      await printNotation(title, [...measures], tabsOnly);
     } catch (error) {
       console.error('Doodle Jazz could not prepare the print layout.', error);
       status.hidden = false;
       status.textContent = 'The print layout could not be prepared. Try again.';
     } finally {
       printing = false;
-      print.disabled = !figures.size;
+      paintPrintButtons();
     }
   });
 

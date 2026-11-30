@@ -71,6 +71,10 @@
 #player .stage .transport-left { width: auto; flex-wrap: wrap; gap: 8px; }
 #player .play { min-height: 46px; }
 #player .quiet-button, #player .icon-button { min-height: 40px; }
+#player #dig-this { border-color: #e3b5608c; color: var(--gold); font-weight: 600; white-space: nowrap; }
+#player #dig-this:hover:enabled { background: #e3b56029; }
+#player #dig-this:disabled { opacity: .55; cursor: default; }
+#player #dig-this svg { width: 17px; height: 17px; }
 #player .icon-button { width: 40px; border: 1px solid #698071; }
 #player .icon-button:hover { border-color: var(--gold); }
 .live-score {
@@ -169,6 +173,8 @@
   .score-label, #player .session { font-size: 9px; }
   .score-current { --chord-line: 28px; }
   .phrase-cue { font-size: 10px; }
+  #player #dig-this { min-width: 38px; justify-content: center; }
+  #player #dig-this span { display: none; }
 }
 @media (max-width: 350px) {
   .live-score { grid-template-columns: minmax(0, 1fr); gap: 10px; }

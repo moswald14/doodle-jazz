@@ -6,6 +6,11 @@ const styles = Object.freeze(Object.keys(DJ_STYLES));
 export const JAZZ_OPENING_MIX_FIELDS = Object.freeze(['style', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']);
 export const JAZZ_PART_STYLE_FIELDS = Object.freeze(['pianoStyle', 'bassStyle', 'beatPattern']);
 export const JAZZ_SHUFFLE_FIELDS = Object.freeze([...JAZZ_OPENING_MIX_FIELDS, 'beatsPerBar', ...JAZZ_PART_STYLE_FIELDS]);
+export const JAZZ_SHUFFLE_INTERVALS = Object.freeze([0, 5, 15, 30, 60]);
+
+export function jazzShuffleMinutes(minutes, neverStop) {
+  return JAZZ_SHUFFLE_INTERVALS.includes(minutes) ? minutes : neverStop === true ? 60 : 0;
+}
 
 export function jazzInstrumentGenres(settings) {
   return JAZZ_PART_STYLE_FIELDS.map(field =>

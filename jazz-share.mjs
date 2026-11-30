@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { validateRadioSettings } from './jazz-radio-contract.mjs?v=3';
+import { JAZZ_SHUFFLE_INTERVALS, jazzShuffleMinutes } from './jazz-settings.mjs?v=7';
 
 const parameter = 'settings';
 const playback = ['muted', 'night', 'neverStop', 'voice'];
@@ -10,6 +11,7 @@ const allGenres = [...originalGenres, 'polka', 'waltz', 'secondline', 'manouche'
 const originalDrumPatterns = ['genre', 'swing', 'cool', 'bossa', 'latin', 'funk'];
 const partGenres = ['genre', ...allGenres];
 export const jazzSettingsCodeLength = 16;
+const settingsCode = /^J(?:[12][0-9A-Za-z]{1,12}|[34][0-9A-Za-z]{1,14})$/;
 const range = (start, length) => Array.from({ length }, (_, i) => start + i);
 const percent = range(0, 101), toggle = [false, true];
 // Link formats depend on this order and these ranges.
@@ -18,10 +20,11 @@ const fields = format => [
   ['tempo', range(55, 126)], ['swing', range(50, 23)],
   ...['room', 'piano', 'bass', 'drums', 'volume'].map(key => [key, percent]),
   ['beatsPerBar', range(2, 6)], ['phraseBars', ['genre', 4, 8, 16, 32]],
-  ['keyRoot', ['auto', ...range(0, 12)]], ['beatPattern', format === 'J3' ? partGenres : originalDrumPatterns],
+  ['keyRoot', ['auto', ...range(0, 12)]], ['beatPattern', format === 'J3' || format === 'J4' ? partGenres : originalDrumPatterns],
   ...['beatOnly', 'favorLikes', ...playback, 'pianoMuted', 'bassMuted', 'drumsMuted'].map(key => [key, toggle]),
   ['drumSource', ['beatmap', 'band']],
-  ...(format === 'J3' ? [['pianoStyle', partGenres], ['bassStyle', partGenres]] : [])
+  ...(format === 'J3' || format === 'J4' ? [['pianoStyle', partGenres], ['bassStyle', partGenres]] : []),
+  ...(format === 'J4' ? [['shuffleMinutes', JAZZ_SHUFFLE_INTERVALS]] : [])
 ];
 
 function validateSettings(value) {
@@ -30,6 +33,7 @@ function validateSettings(value) {
   if (!Number.isInteger(value.volume) || value.volume < 0 || value.volume > 100 ||
       !['beatmap', 'band'].includes(value.drumSource) ||
       playback.some(key => typeof value[key] !== 'boolean') ||
+      (value.shuffleMinutes !== undefined && !JAZZ_SHUFFLE_INTERVALS.includes(value.shuffleMinutes)) ||
       parts.some(key => typeof value.trackMutes?.[key] !== 'boolean')) {
     throw new Error('Invalid playback settings.');
   }
@@ -39,10 +43,26 @@ function validateSettings(value) {
     // Preserve the browser slider even in a genre that normally starts straight.
     swing: value.swing,
     volume: value.volume,
+    shuffleMinutes: jazzShuffleMinutes(value.shuffleMinutes, value.neverStop),
     ...Object.fromEntries(playback.map(key => [key, value[key]])),
     trackMutes: Object.fromEntries(parts.map(key => [key, value.trackMutes[key]])),
     drumSource: value.drumSource
   };
+}
+
+export function encodeJazzNumber(number) {
+  let code = '';
+  do {
+    code = alphabet[Number(number % 62n)] + code;
+    number /= 62n;
+  } while (number);
+  return code;
+}
+
+export function decodeJazzNumber(text) {
+  let number = 0n;
+  for (const digit of text) number = number * 62n + BigInt(alphabet.indexOf(digit));
+  return number;
 }
 
 export function readJazzSettingsLink(address) {
@@ -52,12 +72,11 @@ export function readJazzSettingsLink(address) {
     if (older.length > 2048) throw new Error('This settings link is too large.');
     return validateSettings(JSON.parse(older));
   }
-  const code = [...params.keys()].find(key => /^J[123]/.test(key));
+  const code = [...params.keys()].find(key => /^J[1234]/.test(key));
   if (!code) return null;
-  if (!/^J(?:[12][0-9A-Za-z]{1,12}|3[0-9A-Za-z]{1,14})$/.test(code)) throw new Error('Invalid settings code.');
+  if (!settingsCode.test(code)) throw new Error('Invalid settings code.');
 
-  let number = 0n;
-  for (const digit of code.slice(2)) number = number * 62n + BigInt(alphabet.indexOf(digit));
+  let number = decodeJazzNumber(code.slice(2));
   const unpacked = {};
   const format = fields(code.slice(0, 2));
   for (let i = format.length - 1; i >= 0; i--) {
@@ -75,20 +94,16 @@ export function makeJazzSettingsLink(address, prefs, drumSource) {
   const values = { ...settings, pianoMuted: trackMutes.piano, bassMuted: trackMutes.bass, drumsMuted: trackMutes.drums };
   const mixedGenres = settings.pianoStyle !== 'genre' || settings.bassStyle !== 'genre'
     || !originalDrumPatterns.includes(settings.beatPattern);
-  const prefix = mixedGenres ? 'J3' : originalGenres.includes(settings.style) ? 'J1' : 'J2';
+  const timedShuffle = settings.shuffleMinutes !== jazzShuffleMinutes(undefined, settings.neverStop);
+  const prefix = timedShuffle ? 'J4' : mixedGenres ? 'J3' : originalGenres.includes(settings.style) ? 'J1' : 'J2';
   let number = 0n;
   for (const [key, options] of fields(prefix)) {
     const digit = options.indexOf(values[key]);
     if (digit < 0) throw new Error('This setting is outside this link format.');
     number = number * BigInt(options.length) + BigInt(digit);
   }
-  let code = '';
-  do {
-    code = alphabet[Number(number % 62n)] + code;
-    number /= 62n;
-  } while (number);
   const url = new URL(address);
-  url.search = prefix + code;
+  url.search = prefix + encodeJazzNumber(number);
   url.hash = '';
   return url.href;
 }
