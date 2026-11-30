@@ -7,6 +7,8 @@ export const JAZZ_OPENING_MIX_FIELDS = Object.freeze(['style', 'tempo', 'swing',
 export const JAZZ_PART_STYLE_FIELDS = Object.freeze(['pianoStyle', 'bassStyle', 'beatPattern']);
 export const JAZZ_SHUFFLE_FIELDS = Object.freeze([...JAZZ_OPENING_MIX_FIELDS, 'beatsPerBar', ...JAZZ_PART_STYLE_FIELDS]);
 export const JAZZ_SHUFFLE_INTERVALS = Object.freeze([0, 5, 15, 30, 60]);
+export const JAZZ_SHUFFLE_MODES = Object.freeze(['random', 'stations', 'mixed']);
+export const JAZZ_MAX_VOLUME = 110;
 
 export function jazzShuffleMinutes(minutes, neverStop) {
   return JAZZ_SHUFFLE_INTERVALS.includes(minutes) ? minutes : neverStop === true ? 60 : 0;
@@ -15,6 +17,10 @@ export function jazzShuffleMinutes(minutes, neverStop) {
 export function jazzInstrumentGenres(settings) {
   return JAZZ_PART_STYLE_FIELDS.map(field =>
     !settings[field] || settings[field] === 'genre' ? settings.style : settings[field]);
+}
+
+export function jazzStageGenre(settings) {
+  return jazzInstrumentGenres(settings).find(genre => genre !== settings.style) ?? settings.style;
 }
 
 // Piano, bass, drums. Keep at least one part in the band's style. Straight

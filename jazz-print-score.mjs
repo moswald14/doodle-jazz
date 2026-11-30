@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { jazzStaffExtent, notationElement, notationStep, prepareJazzStaves, writtenJazzPulse } from './jazz-notation.mjs?v=3';
-import { jazzTabStrings, writeJazzTab } from './jazz-tablature.mjs?v=2';
+import { jazzTabStrings, writeJazzTab } from './jazz-tablature.mjs?v=3';
 
 const pageWidth = 1260, staffLeft = 67, margin = 10;
 const available = pageWidth - staffLeft - margin;
@@ -8,7 +8,7 @@ const pitchedRows = [8, 89, 243, 380];
 const percussionRows = [8];
 const stringSpacing = 12;
 
-function groupMeasures(VF, measures) {
+function groupMeasures(VF, measures, barsPerSystem) {
   const systems = [];
   let row = [], used = 0;
   for (const info of measures) {
@@ -19,7 +19,7 @@ function groupMeasures(VF, measures) {
       const staves = prepareJazzStaves(VF, info, info.beatOnly ? percussionRows : pitchedRows, opening);
       return { staves, info, width: Math.ceil(Math.max(staves.minWidth, staves.inset + info.beatsPerBar * 42 + 17)) };
     };
-    let bar = sameStaves && row.length < 4 ? prepare(false) : null;
+    let bar = sameStaves && row.length < barsPerSystem ? prepare(false) : null;
     if (!bar || used + bar.width > available) {
       row = [];
       systems.push(row);
@@ -67,12 +67,12 @@ function description(info) {
   return [info.beatOnly ? 'Drum break' : info.key, info.tempo + ' BPM', writtenJazzPulse(info)].filter(Boolean).join(' · ');
 }
 
-function drawSystem(VF, mount, bars) {
+function drawSystem(VF, mount, bars, fullWidth) {
   const firstInfo = bars[0].info;
   const { beatOnly } = firstInfo;
   const baseWidth = bars.reduce((sum, bar) => sum + bar.width, 0);
   const beats = bars.reduce((sum, bar) => sum + bar.info.beatsPerBar, 0);
-  const extraPerBeat = Math.min(14, Math.max(0, available - baseWidth) / beats);
+  const extraPerBeat = Math.min(fullWidth ? Infinity : 14, Math.max(0, available - baseWidth) / beats);
   const width = Math.max(pageWidth, staffLeft + baseWidth + margin);
   const renderer = new VF.Renderer(mount, VF.Renderer.Backends.SVG);
   renderer.resize(width, beatOnly ? 180 : 520);
@@ -148,11 +148,11 @@ function drawSystem(VF, mount, bars) {
   svg.append(labels);
 }
 
-export function drawJazzPrintScore(VF, page, measures) {
-  for (const bars of groupMeasures(VF, measures)) {
+export function drawJazzPrintScore(VF, page, measures, { barsPerSystem = 4, fullWidth = false } = {}) {
+  for (const bars of groupMeasures(VF, measures, barsPerSystem)) {
     const system = document.createElement('div');
     system.className = 'notation-print-system';
     page.append(system);
-    drawSystem(VF, system, bars);
+    drawSystem(VF, system, bars, fullWidth);
   }
 }

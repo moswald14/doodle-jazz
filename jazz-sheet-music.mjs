@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { drawJazzMeasure, writtenJazzPulse } from './jazz-notation.mjs?v=3';
-import { drawJazzTabMeasure } from './jazz-tablature.mjs?v=2';
-import { drawJazzPrintScore } from './jazz-print-score.mjs';
+import { drawJazzTabMeasure } from './jazz-tablature.mjs?v=3';
+import { drawJazzPrintScore } from './jazz-print-score.mjs?v=2';
 import { scorePosition } from './jazz-score-clip.mjs';
 
 const waiting = 'Play jazz to see the score.';
+const livePrintLimit = 12;
 let pendingNotation;
 
 function loadNotation() {
@@ -48,26 +49,39 @@ async function printNotation(title, measures, tabsOnly) {
   if (document.body.classList.contains('printing-jazz-score')) return;
   const page = document.createElement('section');
   page.className = 'notation-print-page';
-  const heading = document.createElement('h2');
-  heading.className = 'notation-print-title';
-  heading.textContent = title;
-  page.append(heading);
   document.body.append(page);
   const clean = () => {
     page.remove();
     document.body.classList.remove('printing-jazz-score');
   };
   try {
-    if (tabsOnly) {
+    const mid = Math.ceil(measures.length / 2);
+    const sides = measures.length > 1 ? [measures.slice(0, mid), measures.slice(mid)] : [measures];
+    for (const [index, side] of sides.entries()) {
+      const sheet = document.createElement('section');
+      sheet.className = 'notation-print-sheet';
+      const heading = document.createElement('header');
+      heading.className = 'notation-page-heading';
+      const name = document.createElement('h2');
+      name.className = 'notation-print-title';
+      name.textContent = title;
+      const number = document.createElement('span');
+      number.textContent = sides.length > 1 ? ['Front', 'Back'][index] : '';
+      heading.append(name, number);
       const grid = document.createElement('div');
-      grid.className = 'notation-print-tab-grid';
-      page.append(grid);
-      for (const measure of measures) {
-        const { card, mount } = measureCard(measure);
-        grid.append(card);
-        drawJazzTabMeasure(mount, measure);
-      }
-    } else drawJazzPrintScore(VF, page, measures);
+      grid.className = tabsOnly ? 'notation-print-tab-grid' : 'notation-print-rows';
+      grid.classList.toggle('notation-one-column', tabsOnly && side.length <= 2);
+      sheet.append(heading, grid);
+      page.append(sheet);
+      if (tabsOnly) {
+        const printWidth = side.length <= 2 ? 800 : side.length <= 4 ? 450 : 610;
+        for (const measure of side) {
+          const { card, mount } = measureCard(measure);
+          grid.append(card);
+          drawJazzTabMeasure(mount, measure, { printWidth });
+        }
+      } else drawJazzPrintScore(VF, grid, side, { barsPerSystem: Math.ceil(side.length / 3), fullWidth: true });
+    }
     document.body.classList.add('printing-jazz-score');
     window.addEventListener('afterprint', clean, { once: true });
     window.print();
@@ -156,11 +170,12 @@ function createNotationViewer(panel, { limit, saved = false }) {
     }
     try {
       strip.hidden = false;
-      for (const [index, figure] of figures) if (index < measures[0].barIndex) {
+      const recent = measures.slice(-limit);
+      for (const [index, figure] of figures) if (index < recent[0].barIndex) {
         figure.card.remove();
         figures.delete(index);
       }
-      for (const measure of measures) if (!figures.has(measure.barIndex)) {
+      for (const measure of recent) if (!figures.has(measure.barIndex)) {
         figures.set(measure.barIndex, draw(measure));
       }
       status.hidden = true;
@@ -232,7 +247,7 @@ function createNotationViewer(panel, { limit, saved = false }) {
       active = { bar: info.barIndex, beat: info.beat };
       if (info.scoreNotes) {
         measures.push(info);
-        if (measures.length > limit) measures.shift();
+        if (measures.length > livePrintLimit) measures.shift();
         paint();
       } else if (panel.open) showBeat();
     },

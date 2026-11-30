@@ -12,9 +12,9 @@ Under **Genre**, choose a preset to set all three players. The instrument contro
 
 **Shuffle the trio** changes one or two instrument genres and brings the mix in at the next phrase. **Undo** restores the previous choices. An active saved beatMAP takes priority over the drummer's genre.
 
-Each genre has its own stage artwork. In **Share**, **Copy settings link** shares the controls in a short code made from letters and numbers. **Copy station link** uses a more compact, self-contained code for the controls, opening seed, station name, and up to 32 learned chord progressions with their play weights. Existing settings and station links can still open. Stations use the built-in sounds.
+Each genre has its own stage artwork. With a custom trio, the picture follows the first instrument that differs from the preset, in piano, bass, and drums order. **Dark mode** is in the header and master volume goes to 110%. In **Share**, **Copy settings link** shares the controls in a short code made from letters and numbers. **Copy station link** uses a self-contained code for the controls, opening seed, station name, and up to 32 learned chord progressions with their play weights. Existing settings and station links can still open. Stations use the built-in sounds.
 
-Open **Live sheet music** to see the piano, bass, drums, and chords. The cursor follows the current beat. Turn off **Follow live** to read a recent measure. **Print score + tabs** makes a combined layout, and **Print tabs** prints only the tablature. Both buttons can also save a PDF through the browser. [Notation licenses](vendor/)
+Open **Live sheet music** to see the piano, bass, drums, and chords. The cursor follows the current beat. Turn off **Follow live** to read a recent measure. **Print score + tabs** makes a combined layout, and **Print tabs** prints only the tablature. Once more than one measure is available, both layouts spread the music over two sides. Choose **Two-sided** and **Flip on long edge** in the print dialog to use one sheet. Live print takes up to the last 12 measures. Saved grooves print their original measures. [Notation licenses](vendor/)
 
 Choose **Tablature** in **Live sheet music** to switch views during playback. The tabs use standard six-string guitar and four-string bass tuning. The guitar keeps the piano melody and may move accompaniment notes between octaves for playable fingering. The print layout aligns the guitar and bass tabs beneath their staves, with one set of chord symbols and one drum staff for each line of music.
 
@@ -22,9 +22,13 @@ Choose **Tablature** in **Live sheet music** to switch views during playback. Th
 
 Jazz starts with band drums by default. Existing beatMAP grooves can still be replayed from **Saved grooves**. Choose a **Drum genre** to return to the band kit.
 
-Choose **Auto-shuffle** for a new mix after 5, 15, 30, or 60 minutes of playback. **Listen forever** locks the transport while the page is open and the device is awake.
+Choose **Auto-shuffle** and an interval of 5, 15, 30, or 60 minutes of playback. **Shuffle from** can make random mixes, cycle through the stations saved in this browser, or alternate the two. Switching stations recalls the station’s arrangement, seed, and learned progressions while keeping the current master volume, theme, announcer, and timer preferences. **Listen forever** locks the transport while the page is open and the device is awake.
 
-With **Announcer** enabled and an English voice installed, the band pauses for spoken changes and then resumes. **Voice settings** has voice selection, volume, a clock color switch, a personal sign-off, and a preview. These preferences stay in the current browser.
+With **Announcer** enabled and an English voice installed, the band pauses for spoken changes and then resumes. **Voice settings** has voice selection, volume, a clock color switch, a personal sign-off, and previews. **News briefs** reads the latest published bulletin once in a session. **Read latest** plays it on demand. Both use the installed voice and display links to the sources. A bulletin expires after three days.
+
+The station owner sets the topic with [Publish Jazz news](https://github.com/moswald14/doodle-jazz/actions/workflows/publish-jazz-news.yml). Run the workflow on `main` and enter up to 100 characters. The `OPENAI_API_KEY` Actions secret stays on GitHub. Each run uses the low-cost GPT-6 Luna with at most one web-search call, then publishes the same short bulletin for all listeners. [OpenAI pricing](https://developers.openai.com/api/docs/pricing)
+
+**Tip** opens the creator’s PayPal.Me page. **Sponsor & tip breaks** plays the creator’s tip message after 15 minutes of listening and then at most every 30 minutes. To run a paid spot, set `jazzSponsor` in [jazz-site-config.mjs](jazz-site-config.mjs) to an object with the sponsor’s `name`, approved `message`, and optional HTTPS `url`. The announcement identifies the sponsor as paid before the copy. Listeners can switch the breaks off under **Voice settings**. [FTC endorsement guidance](https://www.ftc.gov/news-events/topics/truth-advertising/advertisement-endorsements)
 
 For development, serve this folder with an HTTP server at localhost. The AudioWorklet uses the same origin as the page. The deployed site uses HTTPS.
 

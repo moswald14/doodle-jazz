@@ -608,7 +608,7 @@ class DJRenderer {
     if (data.levels) for (const role of ['piano', 'bass', 'drums']) {
       if (Number.isFinite(data.levels[role])) {
         this.targets[role] = djClamp(data.levels[role], 0, 1);
-        if (this.pendingScene) this.pendingScene.levels[role] = this.targets[role];
+        if (this.pendingScene && this.pendingScene.bandDrumRevision === undefined) this.pendingScene.levels[role] = this.targets[role];
       }
     }
     if (data.composition) {
@@ -616,7 +616,7 @@ class DJRenderer {
       if (change.newSet) this.manualGroove = null;
       if (Object.hasOwn(change, 'tempo')) this.tempoGlide = null;
       this.composer.configure(change);
-      if (this.pendingScene) for (const key of Object.keys(this.pendingScene.composition)) {
+      if (this.pendingScene && this.pendingScene.bandDrumRevision === undefined) for (const key of Object.keys(this.pendingScene.composition)) {
         if (Object.hasOwn(change, key)) this.pendingScene.composition[key] = change[key];
       }
     }
@@ -629,7 +629,8 @@ class DJRenderer {
           const composition = Object.fromEntries(DJ_COMPOSITION_FIELDS.filter(key => Object.hasOwn(c, key)).map(key => [key, c[key]]));
           validateJazzArrangement({ ...this.composer.config, ...composition });
           if (Object.hasOwn(composition, 'favoriteProgressions')) djValidateFavoriteProgressions(composition.favoriteProgressions);
-          this.pendingScene = { id: scene.id, composition, levels: { piano: levels.piano, bass: levels.bass, drums: levels.drums } };
+          const bandDrumRevision = Number.isSafeInteger(scene.bandDrumRevision) && scene.bandDrumRevision > 0 ? scene.bandDrumRevision : undefined;
+          this.pendingScene = { id: scene.id, composition, bandDrumRevision, levels: { piano: levels.piano, bass: levels.bass, drums: levels.drums } };
         } catch { /* A malformed scene cannot partially replace a queued arrangement. */ }
       }
     }
@@ -734,6 +735,7 @@ class DJRenderer {
           const scene = this.pendingScene;
           this.pendingScene = null;
           if (scene.composition.newSet) this.manualGroove = null;
+          if (scene.bandDrumRevision !== undefined) this.pendingBeatmap = { map: null, revision: scene.bandDrumRevision };
           this.composer.configure(scene.composition);
           const from = this.composer.config.tempo, to = scene.composition.tempo;
           this.tempoGlide = Math.abs(to - from) >= 12 ? { from, to, bar: 0 } : null;

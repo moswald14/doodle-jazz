@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { decodeJazzNumber, encodeJazzNumber, jazzSettingsCodeLength,
-  makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=5';
+  makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=6';
 import { validateJazzProgression } from './jazz-name-contract.mjs?v=4';
 
 const compactPrefix = 'S2';
@@ -8,7 +8,8 @@ const checksumSize = 8;
 const legacyDigestLength = 32;
 const maxFavorites = 32;
 const compressedMarker = 0x80;
-const maxStationBytes = 1 + 11 + 4 + 1 + maxFavorites * (3 + 8) + 48 * 3;
+const maxSettingsBytes = 12;
+const maxStationBytes = 1 + maxSettingsBytes + 4 + 1 + maxFavorites * (3 + 8) + 48 * 3;
 // These indexes are part of the station link format.
 const styles = ['swing', 'blues', 'bossa', 'bebop', 'cool', 'modal', 'latin', 'funk',
   'polka', 'waltz', 'secondline', 'manouche'];
@@ -110,7 +111,7 @@ export async function readJazzStationLink(address) {
   const header = next();
   if (compact) {
     const format = (header >> 4) + 1, size = header & 15;
-    if (format > 4 || size < 1 || size > 11) throw invalid();
+    if (format > 5 || size < 1 || size > maxSettingsBytes) throw invalid();
     url.search = 'J' + format + encodeJazzNumber(bytesToNumber(Array.from({ length: size }, next)));
   } else {
     if (header < 3 || header > jazzSettingsCodeLength) throw invalid();

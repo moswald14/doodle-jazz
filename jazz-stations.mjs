@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { normalizeStationName, stationCode } from './jazz-station-link.mjs?v=4';
+import { normalizeStationName, readJazzStationLink, stationCode } from './jazz-station-link.mjs?v=5';
 
 const storageKey = 'doodle-jazz-stations-v1';
 
@@ -63,4 +63,15 @@ export function createJazzStations(buildLink) {
     } finally { save.disabled = false; }
   });
   render();
+  return {
+    async next(currentName) {
+      const stations = readStations();
+      const current = stations.findIndex(entry => entry.name === currentName);
+      for (let i = 1; i <= stations.length; i++) {
+        const entry = stations[(current + i) % stations.length];
+        try { return await readJazzStationLink(stationURL(entry.code)); } catch { /* Skip a damaged saved link. */ }
+      }
+      return null;
+    }
+  };
 }

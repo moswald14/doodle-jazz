@@ -11,14 +11,21 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231a3d34'/%3E%3Cpath d='M16 41C2 15 52 6 49 30S8 55 19 25 59 31 40 47 20 20 40 19' fill='none' stroke='%23e4b75f' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./jazz-theme.css">
 <link rel="stylesheet" href="./jazz.css?v=6">
-<link rel="stylesheet" href="./jazz-controls.css?v=8">
+<link rel="stylesheet" href="./jazz-controls.css?v=9">
 <link rel="stylesheet" href="./jazz-stage.css?v=5">
-<link rel="stylesheet" href="./jazz-notation.css?v=5">
+<link rel="stylesheet" href="./jazz-notation.css?v=6">
 </head>
 <body>
 <header class="masthead">
   <div class="brand"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M10 30C-2 9 43 3 39 26S3 41 14 16 48 25 31 38 12 12 30 12 39 43 18 37" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><h1 class="wordmark">doodle<span>jazz</span></h1></div>
-  <div class="edition"><a href="#jazz-controls" class="controls-link">Controls</a><button type="button" class="dark-toggle" id="night" aria-label="Dim the room" aria-pressed="false" title="Dim the room">☾</button></div>
+  <div class="edition">
+    <a href="#jazz-controls" class="controls-link">Controls</a>
+    <a id="tip-creator" class="controls-link" href="https://paypal.me/moz144" target="_blank" rel="noopener noreferrer" aria-label="Tip the creator on PayPal">Tip</a>
+    <button type="button" class="dark-toggle" id="night" aria-pressed="false">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.8 12.7A7.3 7.3 0 0 1 7.3 3.2 7.3 7.3 0 1 0 16.8 12.7Z"/></svg>
+      Dark mode
+    </button>
+  </div>
 </header>
 <main>
   <section class="player" id="player" data-genre="swing" aria-label="Jazz player">
@@ -162,7 +169,7 @@
             <div class="mix-head">
               <label for="volume">Master volume</label><output id="volume-value" for="volume">45%</output>
             </div>
-            <input id="volume" type="range" min="0" max="100" value="45">
+            <input id="volume" type="range" min="0" max="110" value="45">
           </div>
           <div class="jazz-slider">
             <div class="mix-head">
@@ -187,6 +194,13 @@
           <option value="60">Every hour</option>
         </select>
       </label>
+      <label class="shuffle-interval">Shuffle from
+        <select id="shuffle-mode" disabled>
+          <option value="random">Random mixes</option>
+          <option value="stations">Saved stations</option>
+          <option value="mixed">Stations &amp; random mixes</option>
+        </select>
+      </label>
       <label class="voice-switch"><input type="checkbox" id="voice-updates"> Announcer</label>
       <details class="announcer-settings">
         <summary>Voice settings</summary>
@@ -198,6 +212,17 @@
           <label class="voice-switch"><input type="checkbox" id="announce-clock" checked> Read Doodle Clock color</label>
           <label class="announce-signoff">Personal sign-off <input id="announce-signoff" type="text" autocomplete="off" maxlength="100" placeholder="Optional closing line"></label>
           <button type="button" id="announce-preview">Preview voice</button>
+          <div class="announce-news">
+            <label class="voice-switch"><input type="checkbox" id="announce-news"> News briefs</label>
+            <button type="button" id="announce-headlines" disabled>Read latest</button>
+            <p id="announce-news-status" role="status"></p>
+            <div id="announce-news-sources" aria-label="News sources" hidden></div>
+          </div>
+          <div class="announce-spots">
+            <label class="voice-switch"><input type="checkbox" id="announce-spots" checked> Sponsor &amp; tip breaks</label>
+            <button type="button" id="announce-preview-spot">Preview break</button>
+            <a id="announce-sponsor-link" target="_blank" rel="noopener noreferrer" hidden></a>
+          </div>
         </div>
       </details>
       <p id="never-stop-status" role="status"></p>
@@ -253,6 +278,6 @@
     <p>Doodle Jazz uses a new random ID each Eastern day to count one playback start per browser. The count begins when the music is playing with the volume on.</p>
   </details>
 </footer>
-<script type="module" src="./jazz-player.mjs?v=22"></script>
+<script type="module" src="./jazz-player.mjs?v=23"></script>
 </body>
 </html>

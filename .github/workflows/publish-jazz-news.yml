@@ -1,0 +1,46 @@
+name: Publish Jazz news
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: News topic to read on Doodle Jazz
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: doodle-jazz-news
+  cancel-in-progress: false
+
+jobs:
+  bulletin:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Write a sourced brief
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          JAZZ_NEWS_TOPIC: ${{ inputs.topic }}
+        run: node scripts/publish-jazz-news.mjs "$RUNNER_TEMP/bulletin.json"
+      - name: Update the public bulletin
+        run: |
+          branch=refs/heads/jazz-news
+          blob=$(git hash-object -w "$RUNNER_TEMP/bulletin.json")
+          tree=$(printf '100644 blob %s\tbulletin.json\n' "$blob" | git mktree)
+          parents=()
+          if git ls-remote --exit-code origin "$branch"; then
+            git fetch --no-tags origin "$branch"
+            parents=(-p FETCH_HEAD)
+          else
+            result=$?
+            if [ "$result" -ne 2 ]; then exit "$result"; fi
+          fi
+          commit=$(git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit-tree "$tree" "${parents[@]}" -m "Update Doodle Jazz news brief")
+          git push origin "$commit:$branch"

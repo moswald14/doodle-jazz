@@ -76,10 +76,11 @@ export function writeJazzTab(notes, beats) {
   return { guitar: writeFrets(guitarNotes, guitar), bass: writeFrets(bassNotes, bass), drums };
 }
 
-export function drawJazzTabMeasure(mount, info) {
+export function drawJazzTabMeasure(mount, info, { printWidth = 0 } = {}) {
   const { beatsPerBar: beats, beatOnly } = info;
   const tab = writeJazzTab(info.scoreNotes, beats);
-  const left = 66, stepWidth = 23, rowHeight = 17;
+  const left = 66, rowHeight = 17;
+  const stepWidth = Math.max(23, (printWidth - left - 12) / tab.drums.length);
   const right = left + tab.drums.length * stepWidth;
   const stepX = tab.drums.map((_, at) => left + (at + .5) * stepWidth);
   const width = right + 12;

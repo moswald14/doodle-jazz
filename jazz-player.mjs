@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { DJ_NOTES, DJ_STYLES, DJRandom, djClamp, djMakeBank } from './jazz-core.mjs?v=13';
+import { DJ_NOTES, DJ_STYLES, DJRandom, djClamp, djMakeBank } from './jazz-core.mjs?v=14';
 import { genreMeter } from './jazz-genres.mjs?v=2';
 import { loadJazzRecordings } from './jazz-acoustic.mjs?v=2';
-import { JAZZ_OPENING_MIX_FIELDS, JAZZ_PART_STYLE_FIELDS, JAZZ_SHUFFLE_FIELDS,
-  djShuffleSettings, djTimeSeed, jazzInstrumentGenres, jazzShuffleMinutes } from './jazz-settings.mjs?v=7';
-import { makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=5';
-import { makeJazzStationLink, readJazzStationLink } from './jazz-station-link.mjs?v=4';
-import { createJazzStations } from './jazz-stations.mjs?v=4';
+import { JAZZ_MAX_VOLUME, JAZZ_OPENING_MIX_FIELDS, JAZZ_PART_STYLE_FIELDS, JAZZ_SHUFFLE_FIELDS, JAZZ_SHUFFLE_MODES,
+  djShuffleSettings, djTimeSeed, jazzInstrumentGenres, jazzShuffleMinutes, jazzStageGenre } from './jazz-settings.mjs?v=8';
+import { makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=6';
+import { makeJazzStationLink, readJazzStationLink } from './jazz-station-link.mjs?v=5';
+import { createJazzStations } from './jazz-stations.mjs?v=5';
 import { createJazzBandUI } from './jazz-band-ui.mjs?v=13';
-import { createJazzAnnouncer, createJazzVoiceSettings } from './jazz-announcer.mjs?v=2';
-import { createJazzSheetMusic } from './jazz-sheet-music.mjs?v=5';
+import { createJazzAnnouncer, createJazzVoiceSettings } from './jazz-announcer.mjs?v=3';
+import { createJazzBroadcast } from './jazz-broadcast.mjs';
+import { createJazzSheetMusic } from './jazz-sheet-music.mjs?v=6';
 import { parseJazzDotVoice } from './jazz-dot-voices.mjs';
 import { JAZZ_DEFAULT_SETTINGS, validateJazzArrangement } from './jazz-radio-contract.mjs?v=3';
 import { chordReceipt, encodeJazzWave, loadLearnedProgressions, loadSavedGroove, readLegacyProgressions, savePassage, showPassages } from './jazz-library.mjs?v=9';
@@ -25,7 +26,7 @@ void (async () => {
   const pianoPhrases = { call: 'Piano call', repeat: 'Piano repeats', answer: 'Piano reply', cadence: 'Piano cadence' };
   const chordCells = Array.from({ length: 8 }, () => $('chord-trail').appendChild(document.createElement('li')));
   const defaults = { ...JAZZ_DEFAULT_SETTINGS, volume: 45, muted: false, night: false, neverStop: false,
-    voice: false, shuffleMinutes: 0, trackMutes: { piano: false, bass: false, drums: false } };
+    voice: false, shuffleMinutes: 0, shuffleMode: 'random', trackMutes: { piano: false, bass: false, drums: false } };
   const prefs = { ...defaults, trackMutes: { ...defaults.trackMutes } };
   let favoriteProgressions = readLegacyProgressions();
   let grooveMemory = [], grooveMemoryRevision = 0, grooveMemoryReady = Promise.resolve();
@@ -34,11 +35,12 @@ void (async () => {
     const stored = JSON.parse(localStorage.getItem(storageKey));
     if (stored && typeof stored === 'object') {
       if (Object.hasOwn(DJ_STYLES, stored.style)) prefs.style = stored.style;
-      for (const [id, lo, hi] of [['tempo',55,180],['swing',50,72],['volume',0,100],['room',0,100],['piano',0,100],['bass',0,100],['drums',0,100]]) {
+      for (const [id, lo, hi] of [['tempo',55,180],['swing',50,72],['volume',0,JAZZ_MAX_VOLUME],['room',0,100],['piano',0,100],['bass',0,100],['drums',0,100]]) {
         if (Number.isFinite(stored[id])) prefs[id] = Math.round(djClamp(stored[id], lo, hi));
       }
       for (const id of ['muted', 'night', 'neverStop', 'voice']) if (typeof stored[id] === 'boolean') prefs[id] = stored[id];
       prefs.shuffleMinutes = jazzShuffleMinutes(stored.shuffleMinutes, prefs.neverStop);
+      if (JAZZ_SHUFFLE_MODES.includes(stored.shuffleMode)) prefs.shuffleMode = stored.shuffleMode;
       for (const id of parts) if (typeof stored.trackMutes?.[id] === 'boolean') prefs.trackMutes[id] = stored.trackMutes[id];
       Object.assign(prefs, validateJazzArrangement(stored));
     }
@@ -54,6 +56,8 @@ void (async () => {
     }
     if (sharedStation) favoriteProgressions = sharedStation.progressions;
   } catch { invalidSettingsLink = true; }
+  let activeStation = sharedStation;
+  let nextMixedStation = true;
   try {
     const stored = sharedStation ? null : JSON.parse(localStorage.getItem('jazz-player-voices'));
     if (stored) for (const part of parts) if (stored[part]) assignments[part] = parseJazzDotVoice(stored[part]);
@@ -67,7 +71,7 @@ void (async () => {
     state === 'playing' && context?.state === 'running' && !prefs.muted && prefs.volume > 0 && outputRms() > 0.00003);
   let pendingChange = false;
   let lastInfo = null;
-  let pendingShuffle = null, previousSettings = null, announceScene = false;
+  let pendingShuffle = null, previousSettings = null, announceScene = false, announceStationName = '';
   let nextShuffleAt, capturePending = false, chordHistory = [];
   const drumSourceKey = 'doodle-jazz-drum-source-v1';
   let drumSelection = { beatmap: null, beatmapRevision: 0 };
@@ -80,6 +84,7 @@ void (async () => {
     onStatus(message, speaking) {
       $('voice-status').textContent = message;
       $('announce-preview').disabled = speaking;
+      broadcast.speaking(speaking);
       updateLiveLabel();
       sheetMusic.state(speaking ? 'paused' : state);
       if (speaking) $('signal').value = 0;
@@ -89,6 +94,8 @@ void (async () => {
       notice('Press Resume jazz to continue after the announcement.');
     }
   });
+  const broadcast = createJazzBroadcast({ announcer, settings: voiceSettings,
+    enabled: () => state === 'playing' && prefs.voice && !prefs.muted && prefs.volume > 0 && voiceSettings.volume > 0 });
   const getStation = () => ({
     info: lastInfo,
     beatmap: Boolean(drumSelection.beatmap || lastInfo?.rememberedGrooveId),
@@ -190,7 +197,7 @@ void (async () => {
   }
 
   function learn(progressions, favorite) {
-    if (sharedStation) {
+    if (activeStation) {
       if (!favorite) return;
       const matches = entry => entry.style === favorite.style && entry.tonic === favorite.tonic &&
         entry.chords.length === favorite.chords.length &&
@@ -221,12 +228,13 @@ void (async () => {
     save();
     pendingShuffle = null;
     announceScene = false;
+    announceStationName = '';
     paintShuffle();
     node.port.postMessage({ playGroove: { source, progression, tempo: groove.tempo, swing: groove.swing,
       beatsPerBar: groove.beatsPerBar, beatOnly, pianoStyle, bassStyle, beatPattern } });
     $('library-status').textContent = `${groove.project.name} starts on the next bar.`;
   }
-  function announceChange(info, previous, scene) {
+  function announceChange(info, previous, scene, stationName) {
     if (!prefs.voice) return;
     const changes = ['pianoStyle', 'bassStyle', 'drumStyle'];
     const lines = changes.flatMap((field, index) => {
@@ -234,7 +242,8 @@ void (async () => {
       if (info[field] === previous?.[field] && !(index === 2 && previous?.beatmapName)) return [];
       return [parts[index] + ' switches to ' + DJ_STYLES[info[field]].label + '.'];
     });
-    if (info.style !== previous?.style) lines.unshift('Now playing ' + DJ_STYLES[info.style].name + '.');
+    if (stationName) lines.unshift('You’re tuned to ' + stationName + '.');
+    else if (info.style !== previous?.style) lines.unshift('Now playing ' + DJ_STYLES[info.style].name + '.');
     if (info.beatOnly && !previous?.beatOnly) lines.unshift('Here comes a drum break.');
     if (info.beatsPerBar !== previous?.beatsPerBar) lines.push(info.beatsPerBar + ' beats per bar.');
     if (info.phraseBars !== previous?.phraseBars) lines.push((info.phraseBars === 'genre' ? info.bars : info.phraseBars) + ' bars per phrase.');
@@ -331,12 +340,13 @@ void (async () => {
     $('tempo').setAttribute('aria-valuetext', prefs.tempo + ' beats per minute');
     document.documentElement.classList.toggle('night', prefs.night);
     $('night').setAttribute('aria-pressed', prefs.night);
-    $('night').setAttribute('aria-label', prefs.night ? 'Brighten the room' : 'Dim the room');
     $('mute').setAttribute('aria-pressed', prefs.muted);
     $('mute').setAttribute('aria-label', prefs.muted ? 'Unmute jazz' : 'Mute jazz');
     $('never-stop').setAttribute('aria-pressed', prefs.neverStop);
     $('never-stop-status').textContent = prefs.neverStop ? 'Playback locked' : '';
     $('shuffle-interval').value = prefs.shuffleMinutes;
+    $('shuffle-mode').value = prefs.shuffleMode;
+    $('shuffle-mode').disabled = !prefs.shuffleMinutes;
     $('voice-updates').checked = prefs.voice;
     paintBand();
     document.querySelectorAll('[data-mute]').forEach(e => {
@@ -345,7 +355,7 @@ void (async () => {
       e.title = e.getAttribute('aria-label'); e.textContent = muted ? 'Unmute' : 'Mute';
     });
     if (!context) {
-      $('player').dataset.genre = prefs.style;
+      $('player').dataset.genre = jazzStageGenre(prefs);
       $('track-name').textContent = DJ_STYLES[prefs.style].name;
       const pianoStyle = prefs.pianoStyle === 'genre' ? prefs.style : prefs.pianoStyle;
       $('track-info').textContent = (pianoStyle === 'polka' && !assignments.piano ? 'Accordion' : 'Piano') + ', upright bass & drums';
@@ -359,7 +369,9 @@ void (async () => {
     node?.port.postMessage({ levels });
   }
   function masterVolume() {
-    if (context && master) master.gain.setTargetAtTime(prefs.muted ? 0 : Math.pow(prefs.volume / 100, 1.7) * 1.25, context.currentTime, 0.025);
+    const volume = prefs.volume / 100;
+    const level = volume <= 1 ? Math.pow(volume, 1.7) : volume;
+    if (context && master) master.gain.setTargetAtTime(prefs.muted ? 0 : level * 1.25, context.currentTime, 0.025);
     if (prefs.muted || !prefs.volume) announcer.cancel();
   }
   function composition(change) {
@@ -383,12 +395,28 @@ void (async () => {
     if (info.grooveError) { $('library-status').textContent = info.grooveError; return; }
     if (info.beatmapError) { notice(info.beatmapError, true); return; }
     if (info.sceneApplied) {
-      if (info.sceneApplied === pendingShuffle) {
+      if (info.sceneApplied === pendingShuffle?.id) {
+        const { station, bandDrumRevision, label } = pendingShuffle;
         pendingShuffle = null; pendingChange = false;
         announceScene = true;
+        announceStationName = station?.name ?? '';
+        if (station) {
+          activeStation = station;
+          favoriteProgressions = station.progressions;
+          grooveMemoryReady = prepareGrooveMemory(favoriteProgressions, ++grooveMemoryRevision);
+          drumSelection = { beatmap: null, beatmapRevision: bandDrumRevision };
+          Object.assign(prefs, validateJazzArrangement(station.settings),
+            Object.fromEntries(JAZZ_SHUFFLE_FIELDS.map(key => [key, station.settings[key]])),
+            { trackMutes: { ...station.settings.trackMutes } });
+          previousSettings = null;
+          $('undo-shuffle').hidden = true;
+          paintStationName();
+          paintPrefs();
+          paintShuffleInfo(label);
+        }
         paintShuffle();
         wet?.gain.setTargetAtTime(prefs.room / 100 * 0.45, context.currentTime, 0.12);
-        notice('The trio has picked up your new settings.');
+        notice(station ? label + ' is on the air.' : 'The trio has picked up your new settings.');
       }
       return;
     }
@@ -403,13 +431,17 @@ void (async () => {
     sheetMusic.receive(info);
     const previouslyPlaying = lastInfo;
     lastInfo = info;
-    if (info.style !== previouslyPlaying?.style) $('player').dataset.genre = info.style;
+    if (!previouslyPlaying || ['style', 'pianoStyle', 'bassStyle', 'drumStyle'].some(field => info[field] !== previouslyPlaying[field])) {
+      $('player').dataset.genre = jazzStageGenre(info);
+    }
     if (info.beat === 0) {
       if (info.tonic !== previouslyPlaying?.tonic || info.beatsPerBar !== previouslyPlaying?.beatsPerBar ||
         info.rememberedGrooveId !== previouslyPlaying?.rememberedGrooveId) paintBand();
       if (announceScene) setShuffleDeadline(info.seconds);
-      if (previouslyPlaying) announceChange(info, previouslyPlaying, announceScene);
+      if (previouslyPlaying) announceChange(info, previouslyPlaying, announceScene, announceStationName);
       announceScene = false;
+      announceStationName = '';
+      broadcast.tick(info.seconds);
     }
     if (chordHistory.at(-1)?.index !== info.chordIndex) {
       chordHistory.push({
@@ -419,10 +451,7 @@ void (async () => {
       if (chordHistory.length > 8) chordHistory.shift();
       paintKeepsakes();
     }
-    if (state === 'playing' && info.seconds >= nextShuffleAt && !$('shuffle-settings').disabled) {
-      setShuffleDeadline(info.seconds);
-      $('shuffle-settings').click();
-    }
+    if (state === 'playing' && info.seconds >= nextShuffleAt && !$('shuffle-settings').disabled) void timedShuffle(info.seconds);
     if (pendingChange && !pendingShuffle && info.beat === 0 && info.style === prefs.style && info.tempo === prefs.tempo && Math.abs(info.swing - prefs.swing / 100) < 0.001) {
       pendingChange = false;
       notice('The trio is finding a new way. Stay awhile.');
@@ -468,8 +497,9 @@ void (async () => {
         paintState('playing'); notice('Settle in. The music keeps going until you stop it.');
         return;
       }
-      const seed = sharedStation?.seed ?? djTimeSeed();
+      const seed = activeStation?.seed ?? djTimeSeed();
       sheetMusic.reset();
+      broadcast.reset();
       paintState('starting'); notice('Getting the trio together…');
       const Audio = window.AudioContext || window.webkitAudioContext;
       if (!Audio) throw new Error('Open Doodle Jazz in a current version of Chrome, Edge, Firefox or Safari.');
@@ -479,7 +509,7 @@ void (async () => {
       if (token !== sessionToken) return;
       if (!ctx.audioWorklet) throw new Error('Open the HTTPS address for Doodle Jazz, then press Play.');
       const recordingLoad = loadJazzRecordings(ctx, recordings);
-      await ctx.audioWorklet.addModule(new URL('./jazz-worklet.mjs?v=15', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./jazz-worklet.mjs?v=16', import.meta.url));
       if (token !== sessionToken) return;
       if (!bank && parts.some(part => assignments[part])) {
         try { bank = await prepareBank(assignments); }
@@ -492,7 +522,7 @@ void (async () => {
       if (token !== sessionToken) return;
       recordings = readyRecordings;
       bank ||= djMakeBank();
-      if (!savedGroove && !sharedSource) applyOpeningMix(seed);
+      if (!savedGroove && !sharedSource && !activeStation) applyOpeningMix(seed);
       node = new AudioWorkletNode(ctx, 'doodle-jazz', { numberOfInputs: 0, numberOfOutputs: 1,
         outputChannelCount: [2], processorOptions: { bank: playbackBank(), ...drumSelection, grooveMemory, config: {
           ...validateJazzArrangement(prefs), seed, style: prefs.style, tempo: prefs.tempo, swing: prefs.swing / 100, favoriteProgressions
@@ -539,6 +569,7 @@ void (async () => {
     sessionToken++;
     pendingShuffle = null;
     announceScene = false;
+    announceStationName = '';
     lastInfo = null;
     setShuffleDeadline(0);
     chordHistory = [];
@@ -569,6 +600,14 @@ void (async () => {
   $('shuffle-interval').addEventListener('change', () => {
     prefs.shuffleMinutes = jazzShuffleMinutes(Number($('shuffle-interval').value), prefs.neverStop);
     setShuffleDeadline();
+    $('shuffle-mode').disabled = !prefs.shuffleMinutes;
+    save();
+  });
+  $('shuffle-mode').addEventListener('change', () => {
+    if (!JAZZ_SHUFFLE_MODES.includes($('shuffle-mode').value)) return;
+    prefs.shuffleMode = $('shuffle-mode').value;
+    nextMixedStation = true;
+    setShuffleDeadline();
     save();
   });
   $('voice-updates').addEventListener('change', () => {
@@ -596,34 +635,57 @@ void (async () => {
   }
   $('new-set').addEventListener('click', newSet);
   const musicalSettings = () => Object.fromEntries(JAZZ_SHUFFLE_FIELDS.map(key => [key, prefs[key]]));
-  function queueScene(label, change = {}) {
-    const levels = Object.fromEntries(parts.map(role => [role, prefs.trackMutes[role] ? 0 : prefs[role] / 100]));
-    pendingShuffle = crypto.randomUUID();
+  function queueScene(label, change = {}, station = null) {
+    const settings = station?.settings ?? prefs;
+    const levels = Object.fromEntries(parts.map(role => [role, settings.trackMutes[role] ? 0 : settings[role] / 100]));
+    const id = crypto.randomUUID(), bandDrumRevision = station ? drumSelection.beatmapRevision + 1 : undefined;
+    pendingShuffle = { id, label, station, bandDrumRevision };
     paintShuffle();
-    const { style, tempo, swing, beatsPerBar, pianoStyle, bassStyle, beatPattern } = prefs;
+    const { style, tempo, swing, beatsPerBar, pianoStyle, bassStyle, beatPattern } = settings;
     const composition = { style, tempo, swing: swing / 100, beatsPerBar, pianoStyle, bassStyle, beatPattern, ...change };
-    node.port.postMessage({ scene: { id: pendingShuffle, composition, levels } });
+    node.port.postMessage({ scene: { id, composition, levels, bandDrumRevision } });
     notice(label + ' will join at the end of this phrase.');
+  }
+  function paintShuffleInfo(label) {
+    const genreName = choice => DJ_STYLES[choice === 'genre' ? prefs.style : choice].label;
+    const drums = drumSelection.beatmap ? 'Saved beatMAP' : genreName(prefs.beatPattern);
+    $('shuffle-info').textContent = [label, prefs.tempo + ' BPM', 'Piano ' + genreName(prefs.pianoStyle),
+      'Bass ' + genreName(prefs.bassStyle), 'Drums ' + drums].join(' · ');
   }
   function applySettings(settings, label) {
     for (const key of JAZZ_SHUFFLE_FIELDS) prefs[key] = settings[key];
     paintPrefs(); save();
-    const genreName = choice => DJ_STYLES[choice === 'genre' ? prefs.style : choice].label;
-    const drums = getStation().beatmap ? 'Saved beatMAP' : genreName(prefs.beatPattern);
-    $('shuffle-info').textContent = [label, prefs.tempo + ' BPM', 'Piano ' + genreName(prefs.pianoStyle),
-      'Bass ' + genreName(prefs.bassStyle), 'Drums ' + drums].join(' · ');
+    paintShuffleInfo(label);
     if (node) queueScene(label);
     else {
       for (const key of JAZZ_SHUFFLE_FIELDS) openingOverrides.add(key);
       notice(label + ' is ready. Press Play jazz.');
     }
   }
-  $('shuffle-settings').addEventListener('click', () => {
+  function shuffleBand() {
     previousSettings = musicalSettings();
     const shuffled = djShuffleSettings(prefs, djTimeSeed(), { keepDrums: getStation().beatmap });
     applySettings(shuffled, shuffled.label);
     $('undo-shuffle').hidden = false;
-  });
+  }
+  $('shuffle-settings').addEventListener('click', shuffleBand);
+  async function timedShuffle(seconds) {
+    setShuffleDeadline(seconds);
+    const mode = prefs.shuffleMode, deadline = nextShuffleAt, token = sessionToken;
+    if (mode !== 'random' && (mode === 'stations' || nextMixedStation)) {
+      const station = await stations.next(activeStation?.name);
+      if (token !== sessionToken || state !== 'playing' || pendingShuffle || deadline !== nextShuffleAt || mode !== prefs.shuffleMode) return;
+      if (station) {
+        queueScene('Station “' + station.name + '”', { ...validateJazzArrangement(station.settings),
+          newSet: true, seed: station.seed, favoriteProgressions: station.progressions }, station);
+        nextMixedStation = false;
+        return;
+      }
+      if (mode === 'stations') { notice('Save a station to use Auto-shuffle for saved stations.'); return; }
+    }
+    nextMixedStation = true;
+    shuffleBand();
+  }
   $('undo-shuffle').addEventListener('click', () => {
     if (!previousSettings) return;
     applySettings(previousSettings, 'Your previous settings'); previousSettings = null; $('undo-shuffle').hidden = true;
@@ -657,8 +719,8 @@ void (async () => {
       await initialDrums;
       return makeJazzSettingsLink(location.href, prefs, drumSelection.beatmap ? 'beatmap' : 'band');
     }));
-  function stationLink(name = sharedStation?.name ?? '') {
-    const seed = lastInfo?.seed ?? sharedStation?.seed ?? djTimeSeed();
+  function stationLink(name = activeStation?.name ?? '') {
+    const seed = lastInfo?.seed ?? activeStation?.seed ?? djTimeSeed();
     const settings = { ...prefs, trackMutes: { ...prefs.trackMutes } };
     return initialMemory.then(() => makeJazzStationLink(location.href, settings, seed, favoriteProgressions, name));
   }
@@ -720,12 +782,14 @@ void (async () => {
   setShuffleDeadline(0);
   const initialDrums = openSavedDrums();
   const initialMemory = sharedStation ? Promise.resolve() : loadLearnedProgressions().then(learn, () => {});
-  createJazzStations(stationLink);
-  if (sharedStation?.name) {
-    $('stations-heading').textContent = sharedStation.name;
-    $('stations-heading').title = sharedStation.name;
-    $('stations-heading').hidden = false;
+  const stations = createJazzStations(stationLink);
+  function paintStationName() {
+    const name = activeStation?.name || '';
+    $('stations-heading').textContent = name;
+    $('stations-heading').title = name;
+    $('stations-heading').hidden = !name;
   }
+  paintStationName();
   void showPassages(playSavedGroove);
   paintPrefs(); paintState('idle'); requestAnimationFrame(meterTick);
   if (sharedStation) notice((sharedStation.name ? 'Station “' + sharedStation.name + '” loaded.' : 'Shared station loaded.') + ' Press Play jazz to start.');
