@@ -1,4 +1,5 @@
 .controls-link { font-size: 11px; letter-spacing: .02em; color: var(--ink); text-underline-offset: 3px; }
+.masthead { gap: 12px; }
 .masthead .dark-toggle {
   display: inline-flex;
   align-items: center;
@@ -256,6 +257,9 @@ main { padding-top: 12px; }
   .jazz-instrument-mix { grid-template-columns: 1fr; gap: 5px; }
   .jazz-instrument { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); align-items: center; column-gap: 8px; }
   .instrument-level { grid-column: 1 / -1; }
+}
+@media (max-width: 360px) {
+  .masthead .brand svg { display: none; }
 }
 @media (max-width: 560px) {
   #player .transport { gap: 8px; flex-wrap: nowrap; }
