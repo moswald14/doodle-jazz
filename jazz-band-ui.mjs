@@ -78,7 +78,9 @@ export function createJazzBandUI({getSettings,getStation,changeSettings,action,r
     voiceTest.disabled=busy||working||!station.voice||station.voiceStatus?.busy;
     const memory=station.learning;status.textContent=memory?.patterns?`The band remembers ${memory.patterns} liked progression${memory.patterns===1?'':'s'}.`:'“I dig this!” teaches the band which progressions you enjoy.';
     const health=station.voiceStatus;voiceHealth.textContent=health?.error||(health?.currentStage?'Speaking…':health?.lastSuccessAt?'Announcer ready.':'Uses an installed English voice when one is available.');
-    const parts=station.playerVoices?.parts||{};assigned.textContent=station.playerVoices?.error||['piano','bass','drums'].map(p=>`${p[0].toUpperCase()+p.slice(1)}: ${parts[p]?.name||'original'}`).join(' · ');
+    const parts=station.playerVoices?.parts||{}, recordings=station.playerVoices?.recordings||{};
+    const voices={ piano: 'Recorded grand piano', bass: 'Recorded upright bass', drums: 'Original' };
+    assigned.textContent=station.playerVoices?.error||['piano','bass','drums'].map(p=>`${p[0].toUpperCase()+p.slice(1)}: ${parts[p]?.name||(recordings[p]?voices[p]:'Original')}`).join(' · ');
     const dots=document.querySelector('.beat-dots'),count=station.info?.beatsPerBar??4;
     if(dots&&dots.children.length!==count)dots.replaceChildren(...Array.from({length:count},()=>make('i')));
   }

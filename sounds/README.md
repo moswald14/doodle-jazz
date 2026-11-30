@@ -1,0 +1,6 @@
+# Sound credits
+
+- **Grand piano** comes from Alexander Holm’s [Salamander Grand Piano V3](https://archive.org/details/SalamanderGrandPianoV3). The Yamaha C5 recordings are licensed under [Creative Commons Attribution 3.0 Unported](https://creativecommons.org/licenses/by/3.0/). Doodle Jazz uses two velocities from [the SFZ Instruments copy](https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404) for each sampled note from E♭3 to C6.
+- **Upright bass** comes from [Karoryfer Samples’ Meatbass](https://shop.karoryfer.com/pages/free-meatbass), a 1958 Otto Rubner played by Drogomir Smolken and recorded by Ludwik Zamenhof. The free library is released under [CC0 1.0](https://shop.karoryfer.com/pages/free-samples). Doodle Jazz uses the medium pizzicato recordings from A1 to G♭3 in [the SFZ Instruments copy](https://github.com/sfzinstruments/karoryfer.meatbass/tree/ac9e859564bda286ab5ec672d00ff1aa2fef2895).
+
+The recordings were selected across the playing range, downmixed where needed, trimmed, faded, and level-matched. The site serves lossless 24-bit FLAC packs at 48 kHz for piano and 44.1 kHz for bass. Doodle Jazz generates the performances in the browser.

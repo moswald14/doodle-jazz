@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { DJ_NOTES, DJ_STYLES, DJRandom, djClamp, djMakeBank } from './jazz-core.mjs?v=8';
+import { DJ_NOTES, DJ_STYLES, DJRandom, djClamp, djMakeBank } from './jazz-core.mjs?v=9';
+import { loadJazzRecordings } from './jazz-acoustic.mjs';
 import { JAZZ_SHUFFLE_FIELDS, djShuffleSettings, djTimeSeed } from './jazz-settings.mjs?v=2';
 import { createJazzCastUI } from './jazz-cast.mjs';
-import { createJazzBandUI } from './jazz-band-ui.mjs?v=5';
+import { createJazzBandUI } from './jazz-band-ui.mjs?v=6';
 import { createJazzNamingUI } from './jazz-name-ui.mjs?v=4';
 import { createJazzBeatmapUI } from './jazz-beatmap-ui.mjs?v=9';
 import { parseJazzDotVoice } from './jazz-dot-voices.mjs';
@@ -43,6 +44,7 @@ import { tickAt } from './core.mjs';
   const save = () => { try { localStorage.setItem(storageKey, JSON.stringify(prefs)); } catch {} };
   const openingOverrides = new Set();
   let context = null, node = null, master = null, wet = null, analyser = null, bank = null;
+  let recordings = {};
   let state = 'idle', busy = false, sessionToken = 0, meterData;
   let pendingChange = false;
   let lastInfo = null;
@@ -99,7 +101,7 @@ import { tickAt } from './core.mjs';
     beatmap: Boolean(drumSelection.beatmap || lastInfo?.rememberedGrooveId),
     voice: prefs.voice,
     learning: { patterns: favoriteProgressions.length, likes: favoriteProgressions.reduce((sum, entry) => sum + entry.weight, 0) },
-    playerVoices: { parts: assignments },
+    playerVoices: { parts: assignments, recordings },
     voiceStatus: { busy: voiceBusy, currentStage: voiceBusy, lastSuccessAt: lastVoiceAt, error: voiceError }
   });
   const band = createJazzBandUI({
@@ -124,7 +126,7 @@ import { tickAt } from './core.mjs';
         catch { throw new Error('Browser storage is unavailable. The original voice assignment was kept.'); }
         assignments = next;
         bank = nextBank;
-        node?.port.postMessage({ bank });
+        node?.port.postMessage({ bank: playbackBank() });
       }
     }
   });
@@ -145,6 +147,11 @@ import { tickAt } from './core.mjs';
         status.textContent = error instanceof TypeError ? 'The Jazz-only address could not be reached.' : error.message;
       } finally { button.disabled = false; }
     });
+  }
+  function playbackBank() {
+    const voices = { ...bank };
+    for (const part of ['piano', 'bass']) if (!assignments[part] && recordings[part]) voices[part] = recordings[part];
+    return voices;
   }
   function prepareBank(voices) {
     return new Promise((resolve, reject) => {
@@ -214,6 +221,7 @@ import { tickAt } from './core.mjs';
       beatsPerBar: groove.beatsPerBar, phraseBars: 8, keyRoot: progression.tonic, beatOnly });
     paintPrefs();
     save();
+    pendingShuffle = null;
     node.port.postMessage({ playGroove: { source, progression, tempo: groove.tempo, swing: groove.swing, beatsPerBar: groove.beatsPerBar, beatOnly } });
     $('library-status').textContent = `${groove.project.name} starts on the next bar.`;
   }
@@ -389,9 +397,9 @@ import { tickAt } from './core.mjs';
     if (info.sceneApplied) {
       if (info.sceneApplied === pendingShuffle) {
         pendingShuffle = null; pendingChange = false;
-        wet?.gain.setTargetAtTime(prefs.room / 100 * 0.45, context.currentTime, 0.05);
+        wet?.gain.setTargetAtTime(prefs.room / 100 * 0.45, context.currentTime, 0.12);
         notice('The trio has picked up your new settings.');
-        announce('The trio shuffled. ' + DJ_STYLES[prefs.style].name + ', ' + prefs.tempo + ' beats per minute. The Doodle Clock color is ' + spokenColor());
+        announce('The trio is now playing ' + DJ_STYLES[prefs.style].name + ' at ' + prefs.tempo + ' beats per minute. The Doodle Clock color is ' + spokenColor());
       }
       return;
     }
@@ -429,7 +437,7 @@ import { tickAt } from './core.mjs';
       nextShuffleAt = info.seconds + 3600;
       $('shuffle-settings').click();
     }
-    if (pendingChange && info.beat === 0 && info.style === prefs.style && info.tempo === prefs.tempo && Math.abs(info.swing - prefs.swing / 100) < 0.001) {
+    if (pendingChange && !pendingShuffle && info.beat === 0 && info.style === prefs.style && info.tempo === prefs.tempo && Math.abs(info.swing - prefs.swing / 100) < 0.001) {
       pendingChange = false;
       notice('The trio is finding a new way. Stay awhile.');
     }
@@ -477,7 +485,8 @@ import { tickAt } from './core.mjs';
       await ctx.resume();
       if (token !== sessionToken) return;
       if (!ctx.audioWorklet) throw new Error('Open the HTTPS address for Doodle Jazz, then press Play.');
-      await ctx.audioWorklet.addModule(new URL('./jazz-worklet.mjs?v=8', import.meta.url));
+      const recordingLoad = loadJazzRecordings(ctx, recordings);
+      await ctx.audioWorklet.addModule(new URL('./jazz-worklet.mjs?v=9', import.meta.url));
       if (token !== sessionToken) return;
       if (!bank && parts.some(part => assignments[part])) {
         try { bank = await prepareBank(assignments); }
@@ -486,11 +495,13 @@ import { tickAt } from './core.mjs';
       await beatmap.ready();
       await initialMemory;
       await grooveMemoryReady;
+      const readyRecordings = await recordingLoad;
       if (token !== sessionToken) return;
+      recordings = readyRecordings;
       bank ||= djMakeBank();
       if (!savedGroove) applyOpeningMix(seed);
       node = new AudioWorkletNode(ctx, 'doodle-jazz', { numberOfInputs: 0, numberOfOutputs: 1,
-        outputChannelCount: [2], processorOptions: { bank, ...drumSelection, grooveMemory, config: {
+        outputChannelCount: [2], processorOptions: { bank: playbackBank(), ...drumSelection, grooveMemory, config: {
           ...validateJazzArrangement(prefs), seed, style: prefs.style, tempo: prefs.tempo, swing: prefs.swing / 100, favoriteProgressions
         } } });
       node.port.onmessage = e => receive(e.data, token);
@@ -582,20 +593,23 @@ import { tickAt } from './core.mjs';
     if (context && chordHistory.length) downloadReceipt(chordReceipt(chordHistory, context.sampleRate));
   });
   function newSet() {
-    if (node) composition({ newSet: true, seed: djTimeSeed() });
+    if (node) queueScene('The new set', { newSet: true, seed: djTimeSeed() });
     else notice('A fresh improvisation is ready. Press Play jazz.');
   }
   $('new-set').addEventListener('click', newSet);
   const musicalSettings = () => Object.fromEntries(JAZZ_SHUFFLE_FIELDS.map(key => [key, prefs[key]]));
+  function queueScene(label, change = {}) {
+    const levels = Object.fromEntries(parts.map(role => [role, prefs.trackMutes[role] ? 0 : prefs[role] / 100]));
+    pendingShuffle = crypto.randomUUID();
+    const composition = { style: prefs.style, tempo: prefs.tempo, swing: prefs.swing / 100, ...change };
+    node.port.postMessage({ scene: { id: pendingShuffle, composition, levels } });
+    notice(label + ' will join at the end of this phrase.');
+  }
   function applySettings(settings, label) {
     for (const key of JAZZ_SHUFFLE_FIELDS) prefs[key] = settings[key];
     paintPrefs(); save(); $('shuffle-info').textContent = label + ' · ' + prefs.tempo + ' BPM';
-    if (node) {
-      const levels = Object.fromEntries(['piano', 'bass', 'drums'].map(role => [role, prefs.trackMutes[role] ? 0 : prefs[role] / 100]));
-      pendingShuffle = crypto.randomUUID(); pendingChange = true;
-      node.port.postMessage({ scene: { id: pendingShuffle, composition: { style: prefs.style, tempo: prefs.tempo, swing: prefs.swing / 100 }, levels } });
-      notice(label + ' will join on the next bar.');
-    } else {
+    if (node) queueScene(label);
+    else {
       for (const key of JAZZ_SHUFFLE_FIELDS) openingOverrides.add(key);
       notice(label + ' is ready. Press Play jazz.');
     }

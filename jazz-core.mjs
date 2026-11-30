@@ -31,7 +31,7 @@ function djVoiceLead(root, quality, previous = []) {
   const intervals = DJ_CHORDS[quality];
   if (!intervals) throw new Error('Unknown jazz chord quality.');
   const pitchClass = n => (n % 12 + 12) % 12;
-  const candidates = interval => Array.from({ length: 25 }, (_, i) => i + 52)
+  const candidates = interval => Array.from({ length: 25 }, (_, i) => i + 55)
     .filter(note => pitchClass(note) === pitchClass(root + interval));
   const colors = quality === '13' ? [14, 21] : [intervals[4] ?? intervals[2]];
   const target = previous.length === 3 ? previous : [55, 60, 65];
@@ -195,10 +195,9 @@ class DJComposer {
     if (reset) {
       this.bar = 0; this.chorus = 0; this.set++;
       this.recallNext = true;
-      this.tonic = (DJ_STYLES[this.config.style].tonic + this.rng.pick([0, 0, 2, 5, 7])) % 12;
       if (this.config.keyRoot !== 'auto') this.tonic = this.config.keyRoot;
       this.motif = [...this.rng.pick(DJ_MOTIFS)];
-      this.phrase = null; this.lastVoicing = []; this.favorite = null;
+      this.phrase = null; this.favorite = null;
       this.requestedProgression = change.playProgression || null;
     }
   }
@@ -235,7 +234,6 @@ class DJComposer {
       let position = this.rng.next() * choices.reduce((sum, entry) => sum + entry.weight, 0);
       this.favorite = choices.find(entry => (position -= entry.weight) < 0) || choices.at(-1);
     }
-    this.tonic = this.config.keyRoot === 'auto' ? this.favorite.tonic : this.config.keyRoot;
     this.motif = [...this.rng.pick(DJ_MOTIFS)]; this.phrase = null;
   }
   chart() {
@@ -320,22 +318,27 @@ class DJComposer {
         voicing.forEach((note, i) => add('piano', note, beat, duration, level * [0.88, 1, 0.8][i], 'piano', i * 0.003));
       }
     }
-    // The bass keeps the root on beat one, then echoes the piano's call on the answer bar.
-    const bassReply = phraseRole === 'answer' ? this.phrase.callNotes.filter(hit => hit.beat > 0) : [];
+    // Keep the walking pulse during an answer. Give the bass one or two late pickups in the lower register.
+    const replyBeats = phraseRole === 'answer' && this.phrase.callNotes.length > 1
+      ? [meter - 1.5, meter - .5].filter(beat => beat >= meter / 2) : [];
+    const replyNotes = this.phrase.callNotes.slice(-replyBeats.length - 1);
     const bassPattern = style === 'cool' || style === 'modal' ? [0, 2] : style === 'latin' ? [0, 1.5, 2.5, 3.5] :
       style === 'funk' ? [0, 0.75, 1.5, 2.75, 3.5] : bossa ? [0, 1.5, 2, 3.5] : [0, 1, 2, 3];
-    const bassBeats = bassReply.length ? [0, ...bassReply.map(hit => hit.beat)] : expand(bassPattern);
+    const bassPulse = expand(bassPattern);
+    const bassBeats = replyBeats.length ? [...new Set([...bassPulse, ...replyBeats])].sort((a, b) => a - b) : bassPulse;
     bassBeats.forEach((beat, i) => {
-      const step = i % bassPattern.length;
+      const pulseIndex = bassPulse.indexOf(beat), step = pulseIndex % bassPattern.length;
       const c = at(beat), intervals = DJ_CHORDS[c.quality];
-      const echo = bassReply[i - 1];
-      if (echo) {
-        const target = djClamp(echo.note - 19, 43, 59);
-        const notes = intervals.map(tone => this.nearestPitch(c.root + tone, target, 43, 59));
+      const span = (bassBeats[i + 1] ?? meter) - beat;
+      const reply = replyBeats.indexOf(beat);
+      if (reply >= 0) {
+        const previous = replyNotes[reply]?.note ?? this.lastBass;
+        const echoed = replyNotes[reply + 1]?.note ?? previous;
+        const target = djClamp(this.lastBass + djClamp(echoed - previous, -4, 4), 39, 51);
+        const notes = intervals.map(tone => this.nearestPitch(c.root + tone, target, 39, 51));
         const note = notes.reduce((nearest, candidate) => Math.abs(candidate - target) < Math.abs(nearest - target) ? candidate : nearest);
-        const span = (bassBeats[i + 1] ?? meter) - beat;
         this.lastBass = note;
-        add('bass', note, beat, Math.min(.7, span * .85), .73);
+        add('bass', note, beat, Math.min(.58, span * .8), .49);
         return;
       }
       let pc = c.root;
@@ -344,25 +347,25 @@ class DJComposer {
       else if (style === 'latin') pc = i === 3 ? nextChord.root : c.root + (i % 2 ? intervals[2] : 0);
       else if (style === 'funk') pc += [0, 0, intervals[2], intervals[3], 12][step];
       else if (bossa) pc += i % 2 ? intervals[2] : 0;
-      else if (meter === 4 ? i === 3 : i === bassBeats.length - 1) pc = nextChord.root + rng.pick([-1, 1]);
+      else if (meter === 4 ? pulseIndex === 3 : pulseIndex === bassPulse.length - 1) pc = nextChord.root + rng.pick([-1, 1]);
       else if (step === 1) pc += rng.pick([intervals[1], intervals[2]]);
       else if (step === 2) pc += rng.pick([0, intervals[2], intervals[3]]);
       let note = this.nearestPitch(pc, i === 0 ? 38 : this.lastBass, 33, 52);
       if (i === 0 && note > 45) note -= 12;
       this.lastBass = note;
-      const length = bassReply.length ? Math.min(.65, bassBeats[1] * .85) :
-        style === 'cool' || style === 'modal' ? 1.7 : style === 'funk' ? 0.45 : bossa ? 1.12 : 0.9;
-      add('bass', note, beat, length, [0.76, 0.58, 0.68, 0.56, 0.64][i % 5]);
+      const length = style === 'cool' || style === 'modal' ? 1.7 : style === 'funk' ? .45 : bossa ? 1.12 : .9;
+      add('bass', note, beat, replyBeats.length ? Math.min(length, span * .86) : length, [.76, .58, .68, .56, .64][pulseIndex % 5]);
     });
     // Four related bars: call, repeat its rhythm with a new ending, answer in
     // another direction/register, then a guide-tone cadence and real silence.
     // The motif remains recognizable during the solo and sparse choruses too.
     let leadBeats = [...this.phrase.rhythm];
-    if (phraseRole === 'answer') leadBeats = bassReply.length ? [] :
+    if (phraseRole === 'answer') leadBeats =
       [...callRhythms[(callRhythms.findIndex(r => r.every((b, i) => b === leadBeats[i])) + 1) % callRhythms.length]];
     if (phraseRole === 'cadence') leadBeats = leadBeats.filter(b => b <= 1.5).slice(0, 2);
     else if (this.chorus % 4 === 2) leadBeats = leadBeats.slice(0, 3);
     if (meter !== 4) leadBeats = [...new Set(leadBeats.map(beat => Math.round(beat * meter) / 4).filter(beat => beat < meter))];
+    if (replyBeats.length) leadBeats = leadBeats.filter(beat => beat <= replyBeats[0] - .5);
     leadBeats.forEach((beat, i) => {
       const c = at(beat), intervals = DJ_CHORDS[c.quality], last = i === leadBeats.length - 1;
       const answer = phraseRole === 'answer';
@@ -424,7 +427,7 @@ class DJComposer {
       beatOnly: this.config.beatOnly, keyRoot: this.config.keyRoot, favorLikes: this.config.favorLikes, tonic: this.tonic,
       fromFavorite: this.favorite !== null,
       phase: phase + ' · ' + phraseRole, phraseRole,
-      lead: this.config.beatOnly ? 'drums' : bassReply.length ? 'bass' : 'piano',
+      lead: this.config.beatOnly ? 'drums' : replyBeats.length ? 'bass' : 'piano',
       key: DJ_NOTES[this.tonic] + (style === 'modal' ? ' Dorian' : genre.mode === 'minor' ? ' minor' : ' major'), bar: this.bar + 1, bars: chart.length,
       chorus: this.chorus + 1, set: this.set,
       barIndex: this.barIndex++,
@@ -434,8 +437,6 @@ class DJComposer {
     if (this.bar === chart.length) {
       this.bar = 0; this.chorus++;
       if (this.chorus % 4 === 0) {
-        this.tonic = (this.tonic + rng.pick([0, 5, 7])) % 12;
-        if (this.config.keyRoot !== 'auto') this.tonic = this.config.keyRoot;
         this.set++;
         this.motif = [...rng.pick(DJ_MOTIFS)];
       }
@@ -454,6 +455,7 @@ class DJRenderer {
     this.targets = { ...this.levels }; this.maxVoices = 0;
     this.pendingPart = null; this.activePart = null;
     this.pendingScene = null;
+    this.tempoGlide = null;
     this.pendingBank = null;
     this.pendingBeatmap = undefined;
     this.baseBeatmap = null;
@@ -486,7 +488,9 @@ class DJRenderer {
       const bank = data.bank;
       if (Number.isInteger(bank.rate) && bank.rate >= 8000 && bank.rate <= 96000
         && ['piano', 'bass'].every(role => Array.isArray(bank[role]) && bank[role].length > 0
-          && bank[role].every(sample => Number.isInteger(sample.note) && sample.note >= 0 && sample.note <= 127 && sample.data instanceof Float32Array && sample.data.length >= 2))
+          && bank[role].every(sample => Number.isInteger(sample.note) && sample.note >= 0 && sample.note <= 127 && sample.data instanceof Float32Array && sample.data.length >= 2
+            && (sample.soft === undefined || sample.soft instanceof Float32Array && sample.soft.length >= 2)
+            && (sample.rate === undefined || Number.isInteger(sample.rate) && sample.rate >= 8000 && sample.rate <= 192000)))
         && ['ride', 'brush', 'kick', 'hat', 'stick'].every(kind => bank.drums?.[kind] instanceof Float32Array && bank.drums[kind].length >= 2)) this.pendingBank = bank;
     }
     if (data.levels) for (const role of ['piano', 'bass', 'drums']) {
@@ -496,8 +500,13 @@ class DJRenderer {
       }
     }
     if (data.composition) {
-      if (data.composition.newSet) this.manualGroove = null;
-      this.composer.configure(data.composition);
+      const change = data.composition;
+      if (change.newSet) this.manualGroove = null;
+      if (Object.hasOwn(change, 'tempo')) this.tempoGlide = null;
+      this.composer.configure(change);
+      if (this.pendingScene) for (const key of Object.keys(this.pendingScene.composition)) {
+        if (Object.hasOwn(change, key)) this.pendingScene.composition[key] = change[key];
+      }
     }
     if (data.scene && typeof data.scene.id === 'string' && /^[a-z0-9-]{1,64}$/i.test(data.scene.id)) {
       const scene = data.scene, c = scene.composition, levels = scene.levels;
@@ -505,8 +514,10 @@ class DJRenderer {
         && Number.isFinite(c.swing) && c.swing >= 0.5 && c.swing <= 0.72 && levels
         && ['piano', 'bass', 'drums'].every(role => Number.isFinite(levels[role]) && levels[role] >= 0 && levels[role] <= 1)) {
         try {
-          this.composer.configure(Object.fromEntries(DJ_COMPOSITION_FIELDS.filter(key => Object.hasOwn(c, key)).map(key => [key, c[key]])));
-          this.pendingScene = { id: scene.id, levels: { piano: levels.piano, bass: levels.bass, drums: levels.drums } };
+          const composition = Object.fromEntries(DJ_COMPOSITION_FIELDS.filter(key => Object.hasOwn(c, key)).map(key => [key, c[key]]));
+          validateJazzArrangement({ ...this.composer.config, ...composition });
+          if (Object.hasOwn(composition, 'favoriteProgressions')) djValidateFavoriteProgressions(composition.favoriteProgressions);
+          this.pendingScene = { id: scene.id, composition, levels: { piano: levels.piano, bass: levels.bass, drums: levels.drums } };
         } catch { /* A malformed scene cannot partially replace a queued arrangement. */ }
       }
     }
@@ -536,6 +547,8 @@ class DJRenderer {
         const [progression] = djValidateFavoriteProgressions([{ ...requested, grooveId: drumSource.id }]);
         this.composer.configure({ newSet: true, playProgression: progression, style: progression.style,
           tempo, swing, beatsPerBar, phraseBars: 8, keyRoot: progression.tonic, beatOnly });
+        this.pendingScene = null;
+        this.tempoGlide = null;
         this.manualGroove = drumSource;
       } catch { this.notify({ grooveError: 'This saved groove could not start.' }); }
     }
@@ -572,7 +585,8 @@ class DJRenderer {
     } else if (pitched) {
       const samples = this.bank[e.instrument];
       const sample = samples.reduce((a, b) => Math.abs(b.note - e.note) < Math.abs(a.note - e.note) ? b : a);
-      data = sample.data; speed *= Math.pow(2, (e.note - sample.note) / 12);
+      data = e.velocity < .3 && sample.soft ? sample.soft : sample.data;
+      speed = (sample.rate ?? this.bank.rate) / this.rate * Math.pow(2, (e.note - sample.note) / 12);
     } else data = this.bank.drums[e.instrument];
     const pan = e.role === 'melody' ? 0.15 : e.instrument === 'piano' ? -0.27 : e.instrument === 'bass' ? -0.06 : 0.32;
     if (this.voices.length >= 72) this.voices.shift();
@@ -588,9 +602,20 @@ class DJRenderer {
     for (let i = 0; i < left.length; i++, this.frame++) {
       if (this.frame >= this.nextBar) {
         if (this.pendingBank) { this.bank = this.pendingBank; this.pendingBank = null; }
-        if (this.pendingScene) {
-          this.targets = { ...this.targets, ...this.pendingScene.levels };
-          this.notify({ sceneApplied: this.pendingScene.id }); this.pendingScene = null;
+        if (this.pendingScene && this.composer.bar % 4 === 0) {
+          const scene = this.pendingScene;
+          this.pendingScene = null;
+          if (scene.composition.newSet) this.manualGroove = null;
+          this.composer.configure(scene.composition);
+          const from = this.composer.config.tempo, to = scene.composition.tempo;
+          this.tempoGlide = Math.abs(to - from) >= 12 ? { from, to, bar: 0 } : null;
+          this.targets = { ...this.targets, ...scene.levels };
+          this.notify({ sceneApplied: scene.id });
+        }
+        if (this.tempoGlide) {
+          const glide = this.tempoGlide;
+          this.composer.configure({ tempo: Math.round(glide.from + (glide.to - glide.from) * ++glide.bar / 3) });
+          if (glide.bar === 3) this.tempoGlide = null;
         }
         const bar = this.composer.nextBar();
         this.updateDrumTrack();
