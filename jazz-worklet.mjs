@@ -38,6 +38,14 @@ class DoodleJazzProcessor extends AudioWorkletProcessor {
         else this.capture.end = chord.frame * 2;
       }
     }
+    if (info.beat === 0) {
+      const beatsPerSecond = info.tempo / 60;
+      // Use the scheduled bar after any beatMAP or named beat has replaced the drums.
+      info.scoreNotes = this.renderer.events.map(event => ({
+        role: event.role, instrument: event.instrument, note: event.note,
+        beat: event.beat ?? event.time * beatsPerSecond, length: event.duration * beatsPerSecond
+      }));
+    }
     this.port.postMessage(info);
   }
   beginCapture() {

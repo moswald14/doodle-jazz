@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="./jazz-beatmap.css?v=6">
 <link rel="stylesheet" href="./jazz-controls.css?v=3">
 <link rel="stylesheet" href="./jazz-stage.css?v=2">
+<link rel="stylesheet" href="./jazz-notation.css">
 </head>
 <body>
 <header class="masthead">
@@ -59,6 +60,16 @@
       <button type="button" id="beatmap-restore">Use beatMAP drums</button>
       <iframe id="beatmap-frame" title="beatMAP drum editor"></iframe>
     </div>
+  </details>
+  <details id="sheet-music" class="notation-panel" open>
+    <summary>Live sheet music</summary>
+    <div class="notation-actions">
+      <button type="button" id="notation-follow" aria-pressed="true">Follow live</button>
+      <button type="button" id="notation-print" disabled>Print score</button>
+    </div>
+    <p id="notation-status" role="status">Play jazz to see the score.</p>
+    <h2 class="notation-print-title">Doodle Jazz · Live sheet music</h2>
+    <div id="notation-strip" class="notation-strip" role="region" aria-label="Four recent measures" tabindex="0" hidden></div>
   </details>
   <section id="chord-library" class="groove-shelf" aria-label="Saved grooves" hidden>
     <details>
@@ -156,6 +167,6 @@
   </section>
 </main>
 <footer><p>MADE FOR THE DOODLEVERSE.<br>Sound made here, on your device. <a href="https://github.com/moswald14/doodle-jazz">Source code</a> · <a href="https://github.com/moswald14/doodle-jazz/tree/main/sounds">Sound credits</a></p><details><summary>Keeping the room open ↗</summary><p>Press Play once, then switch windows or minimize the browser. Keep this page open and your computer awake. Closing it or putting the computer to sleep stops the music. If the browser interrupts playback, press Resume jazz.</p><p>The trio writes and plays new phrases as it goes, using recordings of grand piano, upright bass, and an acoustic jazz kit. Your sound settings stay in this browser.</p><p>Keyboard: Space to play or pause. M to mute. N for a new set. Use Chrome or Edge on a computer for background listening.</p></details></footer>
-<script type="module" src="./jazz-player.mjs?v=14"></script>
+<script type="module" src="./jazz-player.mjs?v=15"></script>
 </body>
 </html>

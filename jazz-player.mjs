@@ -7,6 +7,7 @@ import { createJazzCastUI } from './jazz-cast.mjs';
 import { createJazzBandUI } from './jazz-band-ui.mjs?v=7';
 import { createJazzNamingUI } from './jazz-name-ui.mjs?v=4';
 import { createJazzBeatmapUI } from './jazz-beatmap-ui.mjs?v=10';
+import { createJazzSheetMusic } from './jazz-sheet-music.mjs';
 import { parseJazzDotVoice } from './jazz-dot-voices.mjs';
 import { JAZZ_DEFAULT_SETTINGS, validateJazzArrangement } from './jazz-radio-contract.mjs';
 import { chordReceipt, downloadReceipt, encodeJazzWave, loadLearnedProgressions, loadSavedGroove, readLegacyProgressions, rememberNamedProgression, savePassage, showPassages, syncPassage } from './jazz-library.mjs?v=4';
@@ -63,6 +64,7 @@ import { tickAt } from './core.mjs';
   let voiceBusy = false, lastVoiceAt = null, voiceError = null;
   const snapshots = new Map();
   let drumSelection = { beatmap: null, beatmapRevision: 0 }, previewingBeatmap = false;
+  const sheetMusic = createJazzSheetMusic();
   const beatmap = createJazzBeatmapUI({
     sharedSource,
     choose(prepared, revision) {
@@ -316,6 +318,7 @@ import { tickAt } from './core.mjs';
   function notice(text, error = false) { $('status').textContent = text; $('status').classList.toggle('error', error); }
   function paintState(next) {
     state = next;
+    sheetMusic.state(next);
     const playing = next === 'playing';
     document.body.classList.toggle('playing', playing);
     document.body.dataset.audioState = next;
@@ -424,6 +427,7 @@ import { tickAt } from './core.mjs';
       return;
     }
     if (!Number.isInteger(info.chordIndex)) return;
+    sheetMusic.receive(info);
     naming.receive(info);
     const previouslyPlaying = lastInfo;
     lastInfo = info;
@@ -491,6 +495,7 @@ import { tickAt } from './core.mjs';
         return;
       }
       const seed = djTimeSeed();
+      sheetMusic.reset();
       paintState('starting'); notice('Getting the trio together…');
       const Audio = window.AudioContext || window.webkitAudioContext;
       if (!Audio) throw new Error('Open Doodle Jazz in a current version of Chrome, Edge, Firefox or Safari.');
@@ -500,7 +505,7 @@ import { tickAt } from './core.mjs';
       if (token !== sessionToken) return;
       if (!ctx.audioWorklet) throw new Error('Open the HTTPS address for Doodle Jazz, then press Play.');
       const recordingLoad = loadJazzRecordings(ctx, recordings);
-      await ctx.audioWorklet.addModule(new URL('./jazz-worklet.mjs?v=10', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./jazz-worklet.mjs?v=11', import.meta.url));
       if (token !== sessionToken) return;
       if (!bank && parts.some(part => assignments[part])) {
         try { bank = await prepareBank(assignments); }
