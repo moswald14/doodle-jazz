@@ -499,6 +499,7 @@ void (async () => {
     busy = true;
     announcer.cancel(false);
     const token = sessionToken;
+    const freshSeed = djTimeSeed();
     try {
       if (context) {
         await context.resume();
@@ -531,7 +532,7 @@ void (async () => {
       if (token !== sessionToken) return;
       recordings = readyRecordings;
       bank ||= djMakeBank();
-      const seed = activeStation?.seed ?? openingSeed;
+      const seed = activeStation?.seed ?? freshSeed;
       if (!savedGroove && !sharedSource && !activeStation) applyOpeningMix(seed);
       node = new AudioWorkletNode(ctx, 'doodle-jazz', { numberOfInputs: 0, numberOfOutputs: 1,
         outputChannelCount: [2], processorOptions: { bank: playbackBank(), ...drumSelection, grooveMemory, config: {
