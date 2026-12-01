@@ -2,7 +2,7 @@
 /* Doodle Jazz. Original procedural composition and synthesized instruments. */
 import { validateJazzContext, validateJazzResult, validateJazzProgression } from './jazz-name-contract.mjs?v=4';
 import { DJ_GENRES, djGenreChart, genreMeter } from './jazz-genres.mjs?v=2';
-import { validJazzRequestId, validateJazzArrangement } from './jazz-radio-contract.mjs?v=5';
+import { validJazzRequestId, validateJazzArrangement } from './jazz-radio-contract.mjs?v=6';
 import { BEATMAP_RATE, validateBandBeatmap } from './beatmap/band-beatmap.mjs?v=6';
 import { JAZZ_DRUM_SLOTS, JAZZ_DRUM_TAKES } from './jazz-drum-sounds.mjs';
 const DJ_NOTES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
@@ -14,7 +14,8 @@ const DJ_CHORDS = {
 const DJ_STYLES = DJ_GENRES;
 const DJ_DRUM_FALLBACK = { foot: 'hat', snare: 'brush', sweep: 'brush' };
 const DJ_COMPOSITION_FIELDS = ['style', 'tempo', 'swing', 'seed', 'newSet', 'beatsPerBar', 'phraseBars',
-  'pianoStyle', 'bassStyle', 'beatPattern', 'beatOnly', 'keyRoot', 'favorLikes', 'singer', 'sax', 'favoriteProgressions'];
+  'pianoStyle', 'bassStyle', 'beatPattern', 'beatOnly', 'keyRoot', 'favorLikes', 'singer', 'sax',
+  'pianoSolos', 'bassSolos', 'drumFills', 'favoriteProgressions'];
 const djClamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const djFreq = n => 440 * Math.pow(2, (n - 69) / 12);
 const DJ_MOTIFS = [[0, 2, 4, 2], [0, 3, 5, 3], [0, -2, -3, 0], [0, 2, 0, -2], [0, -1, 2, 0]];
@@ -346,14 +347,17 @@ class DJComposer {
     };
     const phraseBar = this.bar % 4, phraseRole = ['call', 'repeat', 'answer', 'cadence'][phraseBar];
     const phraseNumber = this.chorus * chart.length / 4 + Math.floor(this.bar / 4);
+    const soloists = {
+      sax: this.config.sax, piano: this.config.pianoSolos, bass: this.config.bassSolos, scat: this.config.singer
+    };
     if (phraseBar === 0) {
-      const players = [...(this.config.sax ? ['sax'] : []), 'piano', 'bass', ...(this.config.singer ? ['scat'] : [])];
+      const players = Object.keys(soloists).filter(player => soloists[player]);
       this.solo = this.config.beatOnly ? null : this.saxQueued && this.config.sax ? 'sax'
-        : phraseNumber % 2 === 1 ? players[this.soloCursor++ % players.length] : null;
+        : players.length && phraseNumber % 2 === 1 ? players[this.soloCursor++ % players.length] : null;
       this.saxQueued = false;
     }
-    const solo = this.config.beatOnly || this.solo === 'sax' && !this.config.sax || this.solo === 'scat' && !this.config.singer
-      ? null : this.solo;
+    if (this.config.beatOnly || !soloists[this.solo]) this.solo = null;
+    const solo = this.solo;
     const singer = solo === 'scat' || !solo && this.config.singer && !this.config.beatOnly &&
       (phraseRole === 'repeat' || this.bar % 8 === 7);
     if (phraseBar === 0 || !this.phrase) {
@@ -524,14 +528,14 @@ class DJComposer {
       events.push({ instrument, role: 'drums', note: 0, beat, time, duration: 0, velocity });
     };
     const percussion = DJ_DANCE_FEELS[drumStyle];
+    const drumFill = this.config.drumFills && phraseRole === 'cadence';
     const pattern = (instrument, beats, level) => expand(beats, percussion?.cycle).forEach(beat => drum(instrument, beat, level));
     if (percussion) {
       for (const [instrument, beats, level] of percussion.drums) pattern(instrument, beats, level);
-      if (drumStyle === 'secondline' && phraseRole === 'cadence') drum('brush', meter - .25, .3);
     } else if (drumStyle === 'cool') {
       pattern('sweep', [0, 2], .37);
       pattern('foot', [1, 3], .3);
-      pattern('brush', phraseRole === 'cadence' ? [1, 3.5] : [1, 3], .25);
+      pattern('brush', [1, 3], .25);
       drum('kick', 0, .16);
     } else if (drumStyle === 'modal') {
       pattern('ride', [0, 1, 2, 3], .38);
@@ -563,22 +567,34 @@ class DJComposer {
         drum('kick', beat, beat === 0 ? .19 : .105);
         if (backbeat) {
           drum('foot', beat, .37);
-          if (phraseRole !== 'cadence' || beat < meter - 1) drum('ride', beat + .5, .24);
+          if (!drumFill || beat < meter - 1) drum('ride', beat + .5, .24);
         }
       }
       const foreground = [...leadBeats, ...replyBeats];
       const gaps = Array.from({ length: meter }, (_, beat) => beat + .5)
-        .filter(beat => (phraseRole !== 'cadence' || beat !== meter - .5) && foreground.every(lead => Math.abs(lead - beat) > .27));
+        .filter(beat => (!drumFill || beat !== meter - .5) && foreground.every(lead => Math.abs(lead - beat) > .27));
       if (gaps.length && (phraseRole !== 'call' || drumStyle === 'bebop')) {
         drum(drumStyle === 'bebop' ? 'snare' : 'brush', this.drumFeel.pick(gaps), .24);
       }
-      if (phraseRole === 'cadence') drum('brush', meter - .5, .3);
+    }
+    if (drumFill) {
+      const punchy = ['bebop', 'funk', 'secondline', 'polka'].includes(drumStyle);
+      const voice = punchy ? 'snare' : ['latin', 'bossa'].includes(drumStyle) ? 'stick' : 'brush';
+      const level = punchy ? .37 : .27;
+      const offsets = this.drumFeel.pick([[.5, .25], [.75, .5, .25], [.75, .25]]);
+      offsets.forEach((offset, i) => {
+        const beat = meter - offset;
+        if (!events.some(event => event.instrument === voice && event.beat === beat)) {
+          drum(voice, beat, level * (i === offsets.length - 1 ? 1 : .68));
+        }
+      });
     }
     events.sort((a, b) => a.time - b.time);
     const info = { seed: this.config.seed || 7, style: this.config.style, tempo: this.config.tempo, swing: this.config.swing,
       beatsPerBar: meter, phraseBars: this.config.phraseBars, beatPattern: this.config.beatPattern,
       beatOnly: this.config.beatOnly, keyRoot: this.config.keyRoot, favorLikes: this.config.favorLikes, tonic: this.tonic,
-      singer: this.config.singer, sax: this.config.sax, solo, saxPickup,
+      singer: this.config.singer, sax: this.config.sax, pianoSolos: this.config.pianoSolos,
+      bassSolos: this.config.bassSolos, drumFills: this.config.drumFills, solo, saxPickup, drumFill,
       fromFavorite: this.favorite !== null,
       phase: phase + ' · ' + phraseRole, phraseRole,
       lead: this.config.beatOnly ? 'drums' : solo ?? (singer && leadBeats.length ? 'scat' : replyBeats.length ? 'bass' : 'piano'),
@@ -712,12 +728,12 @@ class DJRenderer {
     }
     if (data.playGroove) {
       try {
-        const { source, progression: requested, tempo, swing, beatsPerBar, beatOnly = false,
-          pianoStyle = 'genre', bassStyle = 'genre', beatPattern = 'genre', singer = false, sax = false } = data.playGroove;
+        const { source, progression: requested, tempo, swing } = data.playGroove;
         const drumSource = savedDrumSource(source);
         const [progression] = djValidateFavoriteProgressions([{ ...requested, grooveId: drumSource.id }]);
-        this.composer.configure({ newSet: true, playProgression: progression, style: progression.style,
-          tempo, swing, beatsPerBar, phraseBars: 8, keyRoot: progression.tonic, beatOnly, pianoStyle, bassStyle, beatPattern, singer, sax });
+        const arrangement = validateJazzArrangement({ ...data.playGroove, phraseBars: 8, keyRoot: progression.tonic,
+          favorLikes: this.composer.config.favorLikes });
+        this.composer.configure({ ...arrangement, newSet: true, playProgression: progression, style: progression.style, tempo, swing });
         this.pendingScene = null;
         this.tempoGlide = null;
         this.manualGroove = drumSource;
@@ -826,6 +842,7 @@ class DJRenderer {
           const map = this.beatmap;
           const measure = map.order[this.beatmapBar];
           bar.events = bar.events.filter(event => event.role !== 'drums');
+          bar.info.drumFill = false;
           bar.info.beatmapName = map.name;
           bar.info.beatmapRevision = this.beatmapRevision;
           if (this.drumSource.id) bar.info.rememberedGrooveId = this.drumSource.id;
@@ -846,6 +863,7 @@ class DJRenderer {
         } else if (playedPart) {
           const seconds = 60 / bar.info.tempo, swing = bar.info.swing;
           bar.events = bar.events.filter(e => e.role !== 'drums');
+          bar.info.drumFill = false;
           for (const hit of playedPart.pattern) {
             const beat = hit.step * bar.info.beatsPerBar / 16, whole = Math.floor(beat), frac = beat - whole;
             const time = (whole + (frac <= 0.5 ? frac * 2 * swing : swing + (frac - 0.5) * 2 * (1 - swing))) * seconds;

@@ -48,7 +48,16 @@ main { padding-top: 12px; }
   background: var(--white);
   scroll-margin-top: 16px;
 }
-.jazz-control-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.jazz-control-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  margin-bottom: 11px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
 .jazz-control-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .jazz-control-tools #shuffle-settings { background: var(--ink); color: var(--paper); }
 .jazz-share-options { position: relative; text-align: left; }
@@ -83,15 +92,20 @@ main { padding-top: 12px; }
 #jazz-controls .style { min-height: 40px; padding: 6px; justify-content: center; text-align: center; font-weight: 600; font-size: 12px; }
 #jazz-controls .style[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
-.jazz-stations { margin: 12px 0 14px; border-block: 1px solid var(--line); padding: 9px 0; }
-.jazz-station-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 9px; }
-.station-loaded { min-width: 0; max-width: 24ch; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jazz-stations {
+  display: flex;
+  align-items: center;
+  flex: 1 1 385px;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .jazz-station-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: stretch;
   gap: 6px;
-  flex: 1 1 230px;
+  flex: 1 1 185px;
   min-width: 0;
   max-width: 410px;
   margin: 0;
@@ -109,7 +123,9 @@ main { padding-top: 12px; }
 }
 .jazz-station-row button { background: var(--ink); color: var(--paper); }
 .jazz-station-row a { display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
-#station-status { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+.jazz-station-row a:hover { border-color: var(--ink); }
+.station-loaded, #station-status { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
+.station-loaded::before { content: 'Station · '; }
 #jazz-controls p:empty { display: none; }
 .jazz-quick-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin: 10px 0 0; }
 .jazz-control-card { padding: 11px 12px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--paper); }
@@ -193,6 +209,7 @@ main { padding-top: 12px; }
 .arrangement-toggles { margin-top: 9px; }
 .band-toggle, .voice-switch { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
 .band-toggle input, .voice-switch input { margin: 0; width: 15px; height: 15px; accent-color: var(--ink); }
+.jazz-instrument .band-toggle { justify-self: start; padding: 3px 0; }
 .jazz-guest-players { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 12px; padding-top: 7px; }
 .band-controls p, .jazz-playback-bar p { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
 .band-controls p { text-align: center; }
@@ -240,9 +257,6 @@ main { padding-top: 12px; }
 @media (min-width: 800px) {
   .jazz-control-layout { grid-template-columns: minmax(0, 1fr) minmax(252px, 280px); align-items: start; }
 }
-@media (min-width: 740px) {
-  .jazz-station-toolbar { flex-wrap: nowrap; }
-}
 @media (max-width: 700px) {
   #jazz-controls { padding: 14px; }
 }
@@ -250,10 +264,12 @@ main { padding-top: 12px; }
   .masthead .edition { gap: 7px; }
   .masthead .dark-toggle { padding-inline: 6px; }
   .masthead .dark-toggle svg { width: 14px; height: 14px; }
-  .station-loaded { flex-basis: 100%; max-width: 100%; }
+  .jazz-stations { order: 1; flex-basis: 100%; }
+  .jazz-station-row { max-width: none; }
   .jazz-instrument-mix { grid-template-columns: 1fr; gap: 5px; }
   .jazz-instrument { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); align-items: center; column-gap: 8px; }
-  .instrument-level { grid-column: 1 / -1; }
+  .instrument-level { grid-column: 2; }
+  .jazz-instrument .band-toggle { grid-area: 2 / 1; }
 }
 @media (max-width: 360px) {
   .masthead .brand svg { display: none; }

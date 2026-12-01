@@ -11,7 +11,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231a3d34'/%3E%3Cpath d='M16 41C2 15 52 6 49 30S8 55 19 25 59 31 40 47 20 20 40 19' fill='none' stroke='%23e4b75f' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./jazz-theme.css">
 <link rel="stylesheet" href="./jazz.css?v=6">
-<link rel="stylesheet" href="./jazz-controls.css?v=12">
+<link rel="stylesheet" href="./jazz-controls.css?v=13">
 <link rel="stylesheet" href="./jazz-stage.css?v=5">
 <link rel="stylesheet" href="./jazz-notation.css?v=6">
 </head>
@@ -61,6 +61,16 @@
   <section id="jazz-controls" aria-labelledby="jazz-controls-title">
     <div class="jazz-control-heading">
       <h2 id="jazz-controls-title">Controls</h2>
+      <section class="jazz-stations" aria-label="Stations">
+        <form id="station-save" class="jazz-station-row">
+          <input id="station-name" type="text" maxlength="48" autocomplete="off" aria-label="Station name" placeholder="Current mix title">
+          <button id="station-save-button" type="submit">Save station</button>
+        </form>
+        <div id="saved-stations" class="jazz-station-row" hidden>
+          <select id="station-choice" aria-label="Saved stations"></select>
+          <a id="station-open">Open station</a>
+        </div>
+      </section>
       <div class="jazz-control-tools">
         <button type="button" id="shuffle-settings">Shuffle the trio</button>
         <button type="button" id="undo-shuffle" hidden>Undo</button>
@@ -73,20 +83,8 @@
         </details>
       </div>
     </div>
-    <section class="jazz-stations" aria-label="Stations">
-      <div class="jazz-station-toolbar">
-        <span id="stations-heading" class="station-loaded" hidden></span>
-        <form id="station-save" class="jazz-station-row">
-          <input id="station-name" type="text" maxlength="48" autocomplete="off" aria-label="Station name" required placeholder="Station name">
-          <button id="station-save-button" type="submit">Save station</button>
-        </form>
-        <div id="saved-stations" class="jazz-station-row" hidden>
-          <select id="station-choice" aria-label="Saved stations"></select>
-          <a id="station-open">Open station</a>
-        </div>
-      </div>
-      <p id="station-status" role="status"></p>
-    </section>
+    <p id="stations-heading" class="station-loaded" hidden></p>
+    <p id="station-status" role="status"></p>
     <p id="shuffle-info" role="status" aria-live="polite"></p>
     <p id="settings-link-status" role="status"></p>
     <input id="settings-link" type="url" aria-label="Share link" autocomplete="off" spellcheck="false" readonly hidden>
@@ -119,6 +117,7 @@
             <input id="piano" type="range" min="0" max="100" value="82" aria-label="Piano level">
             <output id="piano-value" for="piano">82%</output>
           </div>
+          <label class="band-toggle"><input type="checkbox" id="piano-solos" checked aria-label="Piano solos"> Solo</label>
         </div>
         <div class="jazz-instrument">
           <div class="mix-head">
@@ -130,6 +129,7 @@
             <input id="bass" type="range" min="0" max="100" value="90" aria-label="Bass level">
             <output id="bass-value" for="bass">90%</output>
           </div>
+          <label class="band-toggle"><input type="checkbox" id="bass-solos" checked aria-label="Bass solos"> Solo</label>
         </div>
         <div class="jazz-instrument">
           <div class="mix-head">
@@ -141,6 +141,7 @@
             <input id="drums" type="range" min="0" max="100" value="68" aria-label="Drum level">
             <output id="drums-value" for="drums">68%</output>
           </div>
+          <label class="band-toggle" title="Add short fills to the band drums"><input type="checkbox" id="drum-fills" checked> Drum fills</label>
         </div>
       </div>
       <div class="jazz-guest-players" role="group" aria-label="Guest players">
@@ -226,15 +227,8 @@
           </fieldset>
           <fieldset class="announce-card">
             <legend>News</legend>
-            <label>Read on air
-              <select id="announce-news-every" aria-describedby="announce-news-timing">
-                <option value="0">Off</option>
-                <option value="1">Every auto-shuffle</option>
-                <option value="2">Every 2 auto-shuffles</option>
-                <option value="4">Every 4 auto-shuffles</option>
-              </select>
-            </label>
-            <p id="announce-news-timing"></p>
+            <label class="voice-switch"><input type="checkbox" id="announce-news" checked aria-describedby="announce-news-timing"> Read on air</label>
+            <p id="announce-news-timing">New briefs every 2 hours.</p>
             <p id="announce-news-status" role="status"></p>
             <button type="button" id="announce-headlines" disabled>Read latest</button>
             <div id="announce-news-sources" aria-label="News sources" hidden></div>
@@ -300,6 +294,6 @@
     <p>Doodle Jazz uses a new random ID each Eastern day to count one playback start per browser. The count begins when the music is playing with the volume on.</p>
   </details>
 </footer>
-<script type="module" src="./jazz-player.mjs?v=25"></script>
+<script type="module" src="./jazz-player.mjs?v=26"></script>
 </body>
 </html>

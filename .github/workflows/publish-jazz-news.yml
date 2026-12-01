@@ -1,11 +1,13 @@
 name: Publish Jazz news
 
 on:
+  schedule:
+    - cron: '17 */2 * * *'
   workflow_dispatch:
     inputs:
       topic:
-        description: News topic to read on Doodle Jazz
-        required: true
+        description: Optional topic for this bulletin
+        required: false
         type: string
 
 permissions:
@@ -25,23 +27,30 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - name: Write a sourced brief
-        env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          JAZZ_NEWS_TOPIC: ${{ inputs.topic }}
-        run: node scripts/publish-jazz-news.mjs "$RUNNER_TEMP/bulletin.json"
-      - name: Update the public bulletin
+      - name: Read previous headlines
         run: |
           branch=refs/heads/jazz-news
-          blob=$(git hash-object -w "$RUNNER_TEMP/bulletin.json")
-          tree=$(printf '100644 blob %s\tbulletin.json\n' "$blob" | git mktree)
-          parents=()
           if git ls-remote --exit-code origin "$branch"; then
-            git fetch --no-tags origin "$branch"
-            parents=(-p FETCH_HEAD)
+            git fetch --no-tags origin "$branch:refs/remotes/origin/jazz-news"
+            git show refs/remotes/origin/jazz-news:bulletin.json > "$RUNNER_TEMP/previous-bulletin.json"
           else
             result=$?
             if [ "$result" -ne 2 ]; then exit "$result"; fi
+          fi
+      - name: Write a sourced brief
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          JAZZ_NEWS_TOPIC: ${{ inputs.topic || vars.JAZZ_NEWS_TOPIC }}
+        run: node scripts/publish-jazz-news.mjs "$RUNNER_TEMP/bulletin.json" "$RUNNER_TEMP/previous-bulletin.json"
+      - name: Update the public bulletin
+        run: |
+          branch=refs/heads/jazz-news
+          if [ ! -f "$RUNNER_TEMP/bulletin.json" ]; then exit 0; fi
+          blob=$(git hash-object -w "$RUNNER_TEMP/bulletin.json")
+          tree=$(printf '100644 blob %s\tbulletin.json\n' "$blob" | git mktree)
+          parents=()
+          if git show-ref --verify --quiet refs/remotes/origin/jazz-news; then
+            parents=(-p refs/remotes/origin/jazz-news)
           fi
           commit=$(git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit-tree "$tree" "${parents[@]}" -m "Update Doodle Jazz news brief")
           git push origin "$commit:$branch"

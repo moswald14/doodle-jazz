@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const defaultSignoff = 'This is Chad with Doodle Jazz.';
-const newsCadences = [0, 1, 2, 4];
 
 function localEnglishVoices(speech) {
   return speech?.getVoices().filter(voice => voice.localService && /^en\b/i.test(voice.lang)) ?? [];
@@ -27,14 +26,14 @@ export function createJazzVoiceSettings() {
   const key = 'doodle-jazz-announcer-v1';
   const $ = id => document.getElementById(id);
   const voice = $('announce-voice'), volume = $('announce-volume'), signoff = $('announce-signoff');
-  const news = $('announce-news-every'), spots = $('announce-spots'), oneLiners = $('announce-one-liners');
+  const news = $('announce-news'), spots = $('announce-spots'), oneLiners = $('announce-one-liners');
   let stored;
   try { stored = JSON.parse(localStorage.getItem(key)); } catch {}
   const settings = {
     voice: typeof stored?.voice === 'string' ? stored.voice.slice(0, 256) : '',
     volume: Number.isInteger(stored?.volume) && stored.volume >= 0 && stored.volume <= 100 ? stored.volume : 100,
     signoff: typeof stored?.signoff === 'string' ? stored.signoff.slice(0, 100) : defaultSignoff,
-    newsEvery: newsCadences.includes(stored?.newsEvery) ? stored.newsEvery : stored?.news === true ? 1 : 0,
+    news: stored?.news !== false,
     spots: stored?.spots !== false,
     oneLiners: stored?.oneLiners !== false
   };
@@ -53,7 +52,7 @@ export function createJazzVoiceSettings() {
   volume.value = settings.volume;
   $('announce-volume-value').textContent = settings.volume + '%';
   signoff.value = settings.signoff;
-  news.value = settings.newsEvery;
+  news.checked = settings.news;
   spots.checked = settings.spots;
   oneLiners.checked = settings.oneLiners;
   voice.addEventListener('change', () => save('voice', voice.value));
@@ -62,10 +61,7 @@ export function createJazzVoiceSettings() {
     $('announce-volume-value').textContent = settings.volume + '%';
   });
   signoff.addEventListener('input', () => save('signoff', signoff.value.slice(0, 100)));
-  news.addEventListener('change', () => {
-    const cadence = Number(news.value);
-    if (newsCadences.includes(cadence)) save('newsEvery', cadence);
-  });
+  news.addEventListener('change', () => save('news', news.checked));
   spots.addEventListener('change', () => save('spots', spots.checked));
   oneLiners.addEventListener('change', () => save('oneLiners', oneLiners.checked));
   return settings;

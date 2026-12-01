@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { DJ_GENRES as DJ_STYLES, genreMeter } from './jazz-genres.mjs?v=2';
-import { validateJazzArrangement } from './jazz-radio-contract.mjs?v=5';
+import { validateJazzArrangement } from './jazz-radio-contract.mjs?v=6';
 
 const styles = Object.freeze(Object.keys(DJ_STYLES));
 export const JAZZ_OPENING_MIX_FIELDS = Object.freeze(['style', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']);
@@ -24,37 +24,43 @@ export function jazzStageGenre(settings) {
 }
 
 const titleEndings = {
-  swing: ['Swing', 'After Hours', 'Roundabout'],
-  blues: ['Blues', 'Blue Hour', 'Turnaround'],
-  bossa: ['Bossa', 'Veranda', 'Boardwalk'],
-  bebop: ['Bebop', 'Upstairs', 'Side Street'],
-  cool: ['Nocturne', 'Window', 'Reverie'],
-  modal: ['Vamp', 'Horizon', 'Daybreak'],
-  latin: ['Clave', 'Courtyard', 'Rumba'],
-  funk: ['Pocket', 'Backbeat', 'Groove'],
-  polka: ['Polka', 'Dance Hall', 'Two-Step'],
-  waltz: ['Waltz', 'Promenade', 'Carousel'],
-  secondline: ['Parade', 'Procession', 'Porch'],
-  manouche: ['Swing', 'Caravan', 'Café']
+  swing: ['Swing', 'After Hours', 'Roundabout', 'Five Spot', 'Soft Shoe', 'Stomp', 'Blue Note'],
+  blues: ['Blues', 'Blue Hour', 'Turnaround', 'Slow Train', 'Last Call', 'Shuffle', 'Crossroads'],
+  bossa: ['Bossa', 'Veranda', 'Boardwalk', 'Sea Breeze', 'Sundial', 'Samba', 'Postcard'],
+  bebop: ['Bebop', 'Upstairs', 'Side Street', 'Chase', 'Flight', 'Last Train', 'Head Change'],
+  cool: ['Nocturne', 'Window', 'Reverie', 'Still Life', 'Interlude', 'Fog', 'Daydream'],
+  modal: ['Vamp', 'Horizon', 'Daybreak', 'Dorian Walk', 'Tide', 'Mirage', 'Drift'],
+  latin: ['Clave', 'Courtyard', 'Rumba', 'Mambo', 'Dance', 'Sundown', 'Montuno'],
+  funk: ['Pocket', 'Backbeat', 'Groove', 'Strut', 'Bounce', 'Break', 'Step'],
+  polka: ['Polka', 'Dance Hall', 'Two-Step', 'Spin', 'Hop', 'Pavilion', 'Heel Tap'],
+  waltz: ['Waltz', 'Promenade', 'Carousel', 'Turning Room', 'Late Dance', 'Glide', 'Three-Step'],
+  secondline: ['Parade', 'Procession', 'Porch', 'March', 'Street Party', 'Brass Walk', 'Loose Step'],
+  manouche: ['Swing', 'Caravan', 'Café', 'Ballade', 'Valse', 'Trot', 'Courtyard']
 };
 const titleOpeners = [
-  ['Velvet', 'Lamplit', 'Silver', 'Indigo', 'Quiet', 'Moonlit'],
-  ['Amber', 'Jade', 'Copper', 'Paper', 'Maple', 'Satin'],
-  ['Neon', 'Electric', 'Golden', 'Scarlet', 'Wild', 'Bright']
+  ['Velvet', 'Lamplit', 'Indigo', 'Quiet', 'Moonlit', 'Midnight', 'Soft Rain', 'Last Light', 'Silver', 'Sunday'],
+  ['Amber', 'Jade', 'Copper', 'Paper', 'Maple', 'Satin', 'Marigold', 'Coffeehouse', 'Cloud Nine', 'Apricot'],
+  ['Neon', 'Electric', 'Golden', 'Scarlet', 'Wild', 'Bright', 'Tin Roof', 'Rocket', 'Pepper', 'Firefly']
 ];
+const titlePlaces = ['the Blue Room', 'Pier Six', 'the Lantern', 'Cedar Street', 'the Side Door',
+  'the Greenhouse', 'the River Steps', 'the Back Room', 'the Sundial', 'Dawn', 'the Night Market', 'the Corner'];
 
 export function jazzStageTitle(settings, seed) {
   const tempo = settings.titleTempo ?? settings.tempo;
   const key = settings.keyRoot === 'auto' ? DJ_STYLES[settings.style].tonic : settings.keyRoot;
   const pulse = settings.swing <= 1 ? Math.round(settings.swing * 100) : settings.swing;
   const mix = [settings.style, ...jazzInstrumentGenres(settings), key, settings.beatsPerBar,
-    settings.phraseBars, tempo, pulse, settings.singer && !settings.beatOnly];
+    settings.phraseBars, tempo, pulse, settings.singer && !settings.beatOnly, settings.beatOnly,
+    settings.pianoSolos, settings.bassSolos, settings.drumFills];
   if (settings.sax && !settings.beatOnly) mix.push('tenor sax');
   let hash = seed >>> 0;
   for (const char of mix.join('/')) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0;
+  const random = seededRandom(hash);
+  const pick = values => values[Math.floor(random() * values.length)];
   const openers = titleOpeners[tempo < 96 ? 0 : tempo < 132 ? 1 : 2];
-  const endings = settings.beatOnly ? ['Break', 'Drum Circle', 'Backbeat'] : titleEndings[jazzStageGenre(settings)];
-  return openers[hash % openers.length] + ' ' + endings[(hash >>> 8) % endings.length];
+  const endings = settings.beatOnly ? ['Break', 'Drum Circle', 'Backbeat', 'Pocket', 'Brushwork', 'Rhythm'] : titleEndings[jazzStageGenre(settings)];
+  const opener = pick(openers), ending = pick(endings), place = pick(titlePlaces);
+  return pick([opener + ' ' + ending, ending + ' at ' + place]);
 }
 
 const shuffleMeters = {
