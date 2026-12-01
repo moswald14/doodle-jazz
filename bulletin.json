@@ -1,14 +1,15 @@
 {
   "topic": "Good news from around the world",
-  "script": "The Isabella Stewart Gardner Museum in Boston will host “Bright Lights on a Winter’s Night,” a free Thursday-night event with art, music and community activities, on December 3, 2026.",
-  "publishedAt": "2026-12-01T00:28:47.926Z",
+  "script": "Jersey City announced on November 17, 2026, a 2027 parks plan to advance long-delayed projects, improve neighborhood facilities and preserve open space across all six wards, Mayor James Solomon said.",
+  "publishedAt": "2026-12-01T16:14:36.053Z",
   "sources": [
     {
-      "url": "https://www.gardnermuseum.org/calendar/bright-lights-winters-night?utm_source=openai",
-      "title": "Bright Lights on a Winter’s Night | Isabella Stewart Gardner Museum"
+      "url": "https://www.jerseycitynj.gov/news/investment_in_parks_across_all_six_wards?utm_source=openai",
+      "title": "Investment in Parks Across All Six Wards - City of Jersey City"
     }
   ],
   "recent": [
+    "The Isabella Stewart Gardner Museum in Boston will host “Bright Lights on a Winter’s Night,” a free Thursday-night event with art, music and community activities, on December 3, 2026.",
     "The 2026 Fall Jazz Festival at NYU Steinhardt runs from November 30 through December 10, with free concerts by students and faculty at Frederick Loewe Theatre. Registration is required."
   ]
 }
