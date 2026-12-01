@@ -1,11 +1,14 @@
 {
-  "topic": "NYU Steinhardt 2026 Fall Jazz Festival",
-  "script": "The 2026 Fall Jazz Festival at NYU Steinhardt runs from November 30 through December 10, with free concerts by students and faculty at Frederick Loewe Theatre. Registration is required.",
-  "publishedAt": "2026-11-30T13:40:43.243Z",
+  "topic": "Good news from around the world",
+  "script": "The Isabella Stewart Gardner Museum in Boston will host “Bright Lights on a Winter’s Night,” a free Thursday-night event with art, music and community activities, on December 3, 2026.",
+  "publishedAt": "2026-12-01T00:28:47.926Z",
   "sources": [
     {
-      "url": "https://steinhardt.nyu.edu/events/2026-11/2026-fall-jazz-festival?utm_source=openai",
-      "title": "Jazz Festival | NYU Steinhardt"
+      "url": "https://www.gardnermuseum.org/calendar/bright-lights-winters-night?utm_source=openai",
+      "title": "Bright Lights on a Winter’s Night | Isabella Stewart Gardner Museum"
     }
+  ],
+  "recent": [
+    "The 2026 Fall Jazz Festival at NYU Steinhardt runs from November 30 through December 10, with free concerts by students and faculty at Frederick Loewe Theatre. Registration is required."
   ]
 }
