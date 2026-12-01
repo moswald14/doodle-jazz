@@ -86,14 +86,14 @@ export function createJazzStations({ buildLink, openStation }) {
   });
   render();
   return {
-    async next(currentName) {
+    async next(currentName, { accepts = () => true } = {}) {
       const stations = readStations();
       const current = stations.findIndex(entry => entry.name === currentName);
       for (let i = 1; i <= stations.length; i++) {
         const entry = stations[(current + i) % stations.length];
         try {
           const station = await readJazzStationLink(stationURL(entry.code));
-          if (station) return station;
+          if (station && accepts(station)) return station;
         } catch { /* Skip a damaged saved link. */ }
       }
       return null;

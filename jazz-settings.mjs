@@ -9,6 +9,24 @@ export const JAZZ_SHUFFLE_FIELDS = Object.freeze([...JAZZ_OPENING_MIX_FIELDS, 'b
 export const JAZZ_SHUFFLE_INTERVALS = Object.freeze([0, 5, 15, 30, 60]);
 export const JAZZ_SHUFFLE_MODES = Object.freeze(['random', 'stations', 'mixed']);
 export const JAZZ_MAX_VOLUME = 110;
+export const JAZZ_MOODS = Object.freeze({
+  balanced: Object.freeze({ label: 'Balanced', minTempo: 55, maxTempo: 180 }),
+  sleepy: Object.freeze({ label: 'Sleepy', minTempo: 55, maxTempo: 82 }),
+  focus: Object.freeze({ label: 'Focus', minTempo: 84, maxTempo: 112 }),
+  uppy: Object.freeze({ label: 'Uppy', minTempo: 118, maxTempo: 156 })
+});
+
+// Mood guides future random choices; an explicitly opened station stays exact.
+export const jazzMood = value => Object.hasOwn(JAZZ_MOODS, value) ? value : 'balanced';
+export function jazzMoodStationFits(settings, mood) {
+  const { minTempo, maxTempo } = JAZZ_MOODS[jazzMood(mood)];
+  return Number.isInteger(settings?.tempo) && settings.tempo >= minTempo && settings.tempo <= maxTempo;
+}
+
+export function jazzCurrentMoodMix(settings, seed) {
+  const mix = djShuffleSettings(settings, seed, { keepDrums: true });
+  return Object.fromEntries(JAZZ_OPENING_MIX_FIELDS.map(field => [field, mix[field]]));
+}
 
 export function jazzShuffleMinutes(minutes, neverStop) {
   return JAZZ_SHUFFLE_INTERVALS.includes(minutes) ? minutes : neverStop === true ? 60 : 0;
@@ -209,7 +227,37 @@ export function djShuffleSettings(current, seed, { keepDrums = false, varyKey = 
     label: `${family.name} ${preset.label.toLowerCase()} ${family.ending}`
   };
 
-  return settings;
+  return moodMix(settings, previous, seed);
+}
+
+function moodMix(settings, previous, seed) {
+  const mood = jazzMood(previous.mood);
+  if (mood === 'balanced') return settings;
+  const profile = JAZZ_MOODS[mood], random = seededRandom((seed ^ 0x517cc1b7) >>> 0);
+  const energy = Math.min(1, Math.max(0, (settings.drums - 38) / 38));
+  const pulse = energy * .8 + random() * .2;
+  const nudge = (value, low, high, width) => bounded(value + (random() * 2 - 1) * width, low, high);
+  const steady = (field, low, high, width) => nudge(
+    Number.isFinite(previous[field]) ? bounded(previous[field], low, high) : bounded(settings[field], low, high), low, high, width);
+  const out = { ...settings, label: profile.label + ' · ' + settings.label };
+  if (mood === 'focus') {
+    const tempo = Number.isInteger(previous.tempo) && jazzMoodStationFits(previous, mood) ? previous.tempo : 98;
+    Object.assign(out, { tempo: nudge(tempo, 84, 112, 3), room: steady('room', 20, 44, 3),
+      piano: steady('piano', 72, 94, 3), bass: steady('bass', 76, 96, 3), drums: steady('drums', 42, 66, 3),
+      swing: DJ_STYLES[out.style].straight ? 50 : steady('swing', 56, 66, 1) });
+  } else {
+    const sleepy = mood === 'sleepy';
+    Object.assign(out, {
+      tempo: bounded(profile.minTempo + (profile.maxTempo - profile.minTempo) * pulse, profile.minTempo, profile.maxTempo),
+      room: nudge(sleepy ? 49 - pulse * 5 : 27 - pulse * 6, sleepy ? 40 : 16, sleepy ? 58 : 34, 3),
+      piano: nudge(sleepy ? 79 : 88, sleepy ? 72 : 80, sleepy ? 88 : 96, 4),
+      bass: nudge(sleepy ? 83 : 89, 76, 96, 4),
+      drums: nudge(sleepy ? 31 + pulse * 9 : 65 + pulse * 12, sleepy ? 28 : 62, sleepy ? 43 : 80, 2),
+      swing: DJ_STYLES[out.style].straight ? 50 : nudge(sleepy ? 65 : 58, sleepy ? 62 : 54, sleepy ? 68 : 62, 2)
+    });
+  }
+  out.drums = Math.min(out.drums, Math.floor((out.piano + out.bass) * .44));
+  return out;
 }
 
 /** Suggest a neighboring key while retaining the selected genre's major/minor mode. */

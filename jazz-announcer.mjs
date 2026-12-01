@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const defaultSignoff = 'This is Chad with Doodle Jazz.';
+const deviceDefault = 'device-default';
+
+function desktopVoice() {
+  const synthesize = window.doodleJazzDesktopVoice;
+  return typeof synthesize === 'function' ? synthesize : null;
+}
 
 function localEnglishVoices(speech) {
   return speech?.getVoices().filter(voice => voice.localService && /^en\b/i.test(voice.lang)) ?? [];
@@ -38,10 +44,13 @@ export function createJazzVoiceSettings() {
     oneLiners: stored?.oneLiners !== false
   };
   const speech = window.speechSynthesis;
+  const local = desktopVoice();
   function populate() {
     const options = localEnglishVoices(speech);
-    voice.replaceChildren(new Option('Device default', ''), ...options.map(item => new Option(item.name, item.voiceURI)));
-    voice.value = options.some(item => item.voiceURI === settings.voice) ? settings.voice : '';
+    const fallback = new Option('Device default', local ? deviceDefault : '');
+    const choices = local ? [new Option('Piper Joe (offline)', ''), fallback] : [fallback];
+    voice.replaceChildren(...choices, ...options.map(item => new Option(item.name, item.voiceURI)));
+    voice.value = local && settings.voice === deviceDefault || options.some(item => item.voiceURI === settings.voice) ? settings.voice : '';
   }
   function save(field, value) {
     settings[field] = value;
@@ -69,24 +78,36 @@ export function createJazzVoiceSettings() {
 
 export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => '', signoff = () => '', onStatus, onResumeFailure }) {
   const speech = window.speechSynthesis;
+  const local = desktopVoice();
   let active = null;
   speech?.getVoices();
+
+  function clearPlayback(job, cancelSpeech) {
+    clearTimeout(job.timeout);
+    clearTimeout(job.next);
+    job.abort?.abort();
+    if (job.audio) {
+      job.audio.onended = job.audio.onerror = null;
+      job.audio.pause();
+      job.audio.removeAttribute('src');
+      URL.revokeObjectURL(job.url);
+    }
+    if (cancelSpeech && job.utterance) speech?.cancel();
+  }
 
   async function finish(job, message = '', cancelSpeech = false) {
     if (active !== job || job.finishing) return;
     job.finishing = true;
-    clearTimeout(job.timeout);
-    clearTimeout(job.next);
-    if (cancelSpeech) speech.cancel();
+    clearPlayback(job, cancelSpeech);
     await job.suspended.catch(() => {});
     if (active !== job) return;
-    const ctx = job.context;
+    const ctx = job.holding ? job.context : null;
     if (ctx && ctx === getContext() && ctx.state !== 'running' && ctx.state !== 'closed') {
       try { await ctx.resume(); } catch { /* The transport can resume after a browser interruption. */ }
     }
     if (active !== job) return;
     active = null;
-    onStatus(message, false);
+    onStatus(message || job.result || '', false);
     if (ctx && ctx === getContext() && ctx.state !== 'running') onResumeFailure();
   }
 
@@ -117,6 +138,48 @@ export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => 
     } catch { void finish(job, 'The announcer could not speak.', true); }
   }
 
+  function hold(job, caption) {
+    job.holding = Boolean(job.context);
+    job.suspended = Promise.resolve().then(() => { if (active === job) return job.context?.suspend(); });
+    onStatus(caption, true);
+    return job.suspended;
+  }
+
+  function playDeviceVoice(job, caption) {
+    if (!job.voice) {
+      void finish(job, 'Announcer needs an installed English voice.');
+      return;
+    }
+    hold(job, caption).then(() => speakPart(job, 0)).catch(() => void finish(job, 'The announcer could not speak.', true));
+  }
+
+  async function playDesktopVoice(job, text, caption, preview) {
+    let wav;
+    try { wav = await local(text, job.abort.signal); }
+    catch {
+      if (active !== job || job.finishing) return;
+      const message = 'Piper Joe could not prepare this announcement.';
+      if (!job.voice) { void finish(job, message); return; }
+      job.result = message + ' Used the device voice.';
+      playDeviceVoice(job, message + ' Using the device voice…');
+      return;
+    }
+    if (active !== job || job.finishing) return;
+    const gain = volume(preview);
+    if (!gain) { void finish(job); return; }
+    try {
+      job.url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+      const audio = job.audio = new Audio(job.url);
+      audio.volume = Math.min(1, gain);
+      audio.onended = () => void finish(job, preview ? 'Piper Joe played offline.' : '');
+      audio.onerror = () => void finish(job, 'The Piper Joe audio could not play.');
+      await hold(job, caption || 'Chad · Piper Joe');
+      if (active !== job || job.finishing) return;
+      job.timeout = setTimeout(() => void finish(job, 'The announcer timed out.'), 65000);
+      await audio.play();
+    } catch { void finish(job, 'The Piper Joe audio could not play.'); }
+  }
+
   function say(text, { preview = false, caption = '' } = {}) {
     const ctx = getContext(), gain = volume(preview);
     if (active || (!preview && ctx?.state !== 'running')) return false;
@@ -126,7 +189,8 @@ export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => 
     }
     const voices = localEnglishVoices(speech), chosen = selectedVoice();
     const voice = voices.find(candidate => candidate.voiceURI === chosen) ?? voices.find(candidate => candidate.default) ?? voices[0];
-    if (!voice) {
+    const useLocal = local && !chosen;
+    if (!voice && !useLocal) {
       onStatus('Announcer needs an installed English voice.', false);
       return false;
     }
@@ -134,18 +198,21 @@ export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => 
     const joined = closing && copy ? copy + (/[.!?]$/.test(copy) ? ' ' : '. ') + closing : copy;
     const parts = speechParts(joined);
     if (!parts.length) return false;
-    const job = { context: ctx?.state === 'running' ? ctx : null, parts, voice, gain: Math.min(1, gain) };
+    const job = { context: ctx?.state === 'running' ? ctx : null, parts, voice,
+      gain: Math.min(1, gain), suspended: Promise.resolve(), holding: false };
     active = job;
-    job.suspended = Promise.resolve().then(() => { if (active === job) return job.context?.suspend(); });
-    onStatus(caption || (preview ? 'Previewing voice…' : ''), true);
-    job.suspended.then(() => speakPart(job, 0)).catch(() => void finish(job, 'The announcer could not speak.', true));
+    if (useLocal) {
+      job.abort = new AbortController();
+      onStatus('Preparing Piper Joe…', true);
+      void playDesktopVoice(job, joined, caption, preview);
+    } else playDeviceVoice(job, caption || (preview ? 'Previewing voice…' : ''));
     return true;
   }
 
   return {
     say,
     speaking: () => Boolean(active),
-    holds: ctx => Boolean(ctx && active?.context === ctx),
+    holds: ctx => Boolean(ctx && active?.holding && active.context === ctx),
     cancel(resume = true) {
       if (!active) {
         onStatus('', false);
@@ -158,9 +225,7 @@ export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => 
       // Pause or Stop owns the transport now. Late speech callbacks are ignored.
       const job = active;
       active = null;
-      clearTimeout(job.timeout);
-      clearTimeout(job.next);
-      speech.cancel();
+      clearPlayback(job, true);
       onStatus('', false);
     }
   };

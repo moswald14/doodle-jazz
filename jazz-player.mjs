@@ -2,13 +2,14 @@
 import { DJ_NOTES, DJ_STYLES, DJRandom, djClamp, djMakeBank } from './jazz-core.mjs?v=17';
 import { genreMeter } from './jazz-genres.mjs?v=2';
 import { loadJazzRecordings } from './jazz-acoustic.mjs?v=3';
-import { JAZZ_MAX_VOLUME, JAZZ_OPENING_MIX_FIELDS, JAZZ_PART_STYLE_FIELDS, JAZZ_SHUFFLE_FIELDS, JAZZ_SHUFFLE_MODES,
-  djShuffleSettings, djTimeSeed, jazzInstrumentGenres, jazzShuffleMinutes, jazzStageGenre, jazzStageTitle } from './jazz-settings.mjs?v=11';
+import { JAZZ_MAX_VOLUME, JAZZ_MOODS, JAZZ_OPENING_MIX_FIELDS, JAZZ_PART_STYLE_FIELDS, JAZZ_SHUFFLE_FIELDS, JAZZ_SHUFFLE_MODES,
+  djShuffleSettings, djTimeSeed, jazzCurrentMoodMix, jazzInstrumentGenres, jazzMood, jazzMoodStationFits,
+  jazzShuffleMinutes, jazzStageGenre, jazzStageTitle } from './jazz-settings.mjs?v=13';
 import { makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=9';
 import { makeJazzStationLink, readJazzStationLink } from './jazz-station-link.mjs?v=8';
-import { createJazzStations } from './jazz-stations.mjs?v=8';
+import { createJazzStations } from './jazz-stations.mjs?v=10';
 import { createJazzBandUI } from './jazz-band-ui.mjs?v=13';
-import { createJazzAnnouncer, createJazzVoiceSettings } from './jazz-announcer.mjs?v=6';
+import { createJazzAnnouncer, createJazzVoiceSettings } from './jazz-announcer.mjs?v=7';
 import { createJazzBroadcast } from './jazz-broadcast.mjs?v=4';
 import { makeJazzScatBank } from './jazz-scat.mjs';
 import { createJazzSheetMusic } from './jazz-sheet-music.mjs?v=6';
@@ -30,7 +31,7 @@ void (async () => {
   const pianoPhrases = { call: 'Piano call', repeat: 'Piano repeats', answer: 'Piano reply', cadence: 'Piano cadence' };
   const chordCells = Array.from({ length: 8 }, () => $('chord-trail').appendChild(document.createElement('li')));
   const defaults = { ...JAZZ_DEFAULT_SETTINGS, sax: true, volume: 45, muted: false, night: false, neverStop: false,
-    voice: true, shuffleMinutes: 0, shuffleMode: 'random', shuffleKey: false, shuffleMeter: false,
+    voice: true, mood: 'balanced', shuffleMinutes: 0, shuffleMode: 'random', shuffleKey: false, shuffleMeter: false,
     trackMutes: { piano: false, bass: false, drums: false } };
   const prefs = { ...defaults, trackMutes: { ...defaults.trackMutes } };
   let favoriteProgressions = readLegacyProgressions();
@@ -46,6 +47,7 @@ void (async () => {
       for (const id of ['muted', 'night', 'neverStop', 'voice', 'shuffleKey', 'shuffleMeter']) if (typeof stored[id] === 'boolean') prefs[id] = stored[id];
       prefs.shuffleMinutes = jazzShuffleMinutes(stored.shuffleMinutes, prefs.neverStop);
       if (JAZZ_SHUFFLE_MODES.includes(stored.shuffleMode)) prefs.shuffleMode = stored.shuffleMode;
+      prefs.mood = jazzMood(stored.mood);
       for (const id of parts) if (typeof stored.trackMutes?.[id] === 'boolean') prefs.trackMutes[id] = stored.trackMutes[id];
       Object.assign(prefs, validateJazzArrangement({ sax: defaults.sax, ...stored }));
     }
@@ -93,8 +95,9 @@ void (async () => {
       $('announce-preview').disabled = speaking;
       broadcast.speaking(speaking);
       updateLiveLabel();
-      sheetMusic.state(speaking ? 'paused' : state);
-      if (speaking) $('signal').value = 0;
+      const holding = announcer.holds(context);
+      sheetMusic.state(holding ? 'paused' : state);
+      if (holding) $('signal').value = 0;
     },
     onResumeFailure() {
       paintState('paused');
@@ -360,6 +363,7 @@ void (async () => {
     $('shuffle-interval').value = prefs.shuffleMinutes;
     $('shuffle-mode').value = prefs.shuffleMode;
     $('shuffle-mode').disabled = !prefs.shuffleMinutes;
+    $('mood').value = prefs.mood;
     $('shuffle-key').checked = prefs.shuffleKey;
     $('shuffle-meter').checked = prefs.shuffleMeter;
     paintLeadSwitches();
@@ -486,7 +490,7 @@ void (async () => {
     const keepStyle = openingOverrides.has('style') || jazzInstrumentGenres(prefs).some(genre => genre !== prefs.style);
     const fields = JAZZ_OPENING_MIX_FIELDS.filter(field => !openingOverrides.has(field) && (field !== 'style' || !keepStyle));
     if (!fields.length) return;
-    const settings = djShuffleSettings(keepStyle ? prefs : {}, seed);
+    const settings = djShuffleSettings(keepStyle ? prefs : { mood: prefs.mood }, seed);
     const useGenreMeter = !openingOverrides.has('beatsPerBar') && prefs.beatsPerBar === genreMeter(prefs.style);
     for (const field of fields) prefs[field] = settings[field];
     if (useGenreMeter) prefs.beatsPerBar = genreMeter(prefs.style);
@@ -622,6 +626,24 @@ void (async () => {
     setShuffleDeadline();
     save();
   });
+  $('mood').addEventListener('change', () => {
+    const mood = jazzMood($('mood').value);
+    $('mood').value = mood;
+    if (mood === prefs.mood) return;
+    prefs.mood = mood;
+    setShuffleDeadline();
+    save();
+    if (mood === 'balanced') {
+      notice('Balanced leaves your mix as it is and opens the full range for future shuffles.');
+      return;
+    }
+    previousSettings = musicalSettings();
+    // Choosing a mood changes the current feel, retaining the station's chart,
+    // players, beatMAP, key and meter. It never requests a new set or seed.
+    applySettings({ ...previousSettings, ...jazzCurrentMoodMix(prefs, djTimeSeed()) },
+      JAZZ_MOODS[mood].label + ' mix');
+    $('undo-shuffle').hidden = false;
+  });
   $('voice-updates').addEventListener('change', () => {
     prefs.voice = $('voice-updates').checked;
     save();
@@ -728,17 +750,18 @@ void (async () => {
   $('shuffle-settings').addEventListener('click', () => shuffleBand());
   async function timedShuffle(seconds) {
     setShuffleDeadline(seconds);
-    const mode = prefs.shuffleMode, deadline = nextShuffleAt, token = sessionToken;
+    const mode = prefs.shuffleMode, mood = prefs.mood, deadline = nextShuffleAt, token = sessionToken;
     if (mode !== 'random' && (mode === 'stations' || nextMixedStation)) {
-      const station = await stations.next(activeStation?.name);
-      if (token !== sessionToken || state !== 'playing' || pendingShuffle || deadline !== nextShuffleAt || mode !== prefs.shuffleMode) return;
+      const station = await stations.next(activeStation?.name, { accepts: station => jazzMoodStationFits(station.settings, mood) });
+      if (token !== sessionToken || state !== 'playing' || pendingShuffle || deadline !== nextShuffleAt || mode !== prefs.shuffleMode || mood !== prefs.mood) return;
       if (station) {
         openStation(station, true);
         nextMixedStation = false;
         return;
       }
       if (mode === 'stations') {
-        notice('Save a station to use Auto-shuffle for saved stations.');
+        notice(mood === 'balanced' ? 'Save a station to use Auto-shuffle for saved stations.' :
+          'No saved station fits this mood. Save one at this mood’s tempo, choose Balanced, or shuffle random mixes.');
         return;
       }
     }

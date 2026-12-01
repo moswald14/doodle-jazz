@@ -191,6 +191,14 @@
     </div>
     <div class="jazz-playback-bar">
       <button type="button" id="never-stop" aria-pressed="false" title="Keep playing while this page is open">Listen forever</button>
+      <label class="shuffle-interval" title="Changes the feel at the next phrase and guides future mixes. Manual tempo and opened stations stay exact.">Mood
+        <select id="mood">
+          <option value="balanced">Balanced</option>
+          <option value="sleepy">Sleepy · 55–82 BPM</option>
+          <option value="focus">Focus · 84–112 BPM</option>
+          <option value="uppy">Uppy · 118–156 BPM</option>
+        </select>
+      </label>
       <label class="shuffle-interval">Auto-shuffle
         <select id="shuffle-interval">
           <option value="0">Off</option>
@@ -294,6 +302,6 @@
     <p>Doodle Jazz uses a new random ID each Eastern day to count one playback start per browser. The count begins when the music is playing with the volume on.</p>
   </details>
 </footer>
-<script type="module" src="./jazz-player.mjs?v=27"></script>
+<script type="module" src="./jazz-player.mjs?v=29"></script>
 </body>
 </html>
