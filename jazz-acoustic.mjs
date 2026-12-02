@@ -14,8 +14,8 @@ async function decodePack(context, part) {
   return context.decodeAudioData(await response.arrayBuffer());
 }
 
-async function loadPack(context, part, { notes, seconds, layers }) {
-  const decoded = await decodePack(context, part);
+async function loadPack(context, part, { notes, seconds, layers }, decode) {
+  const decoded = await decode(context, part);
   const rate = decoded.sampleRate;
   const offset = index => Math.round(index * rate * seconds);
   if (decoded.numberOfChannels !== 1 || Math.abs(decoded.length - offset(notes.length * layers)) > 2) {
@@ -29,8 +29,8 @@ async function loadPack(context, part, { notes, seconds, layers }) {
   });
 }
 
-async function loadDrumKit(context) {
-  const decoded = await decodePack(context, 'drums');
+async function loadDrumKit(context, decode) {
+  const decoded = await decode(context, 'drums');
   const rate = decoded.sampleRate, slots = Object.entries(JAZZ_DRUM_SLOTS);
   const duration = slots.reduce((total, [, seconds]) => total + seconds * JAZZ_DRUM_TAKES, 0);
   if (decoded.numberOfChannels !== 2 || Math.abs(decoded.length - Math.round(duration * rate)) > 2) {
@@ -47,9 +47,9 @@ async function loadDrumKit(context) {
   return { rate, hits };
 }
 
-export async function loadJazzRecordings(context, available = {}) {
+export async function loadJazzRecordings(context, available = {}, decode = decodePack) {
   const parts = ['piano', 'bass', 'drums', 'sax'];
   const results = await Promise.allSettled(parts.map(part => available[part] ?? (part === 'drums'
-    ? loadDrumKit(context) : loadPack(context, part, packs[part]))));
+    ? loadDrumKit(context, decode) : loadPack(context, part, packs[part], decode))));
   return Object.fromEntries(results.flatMap((result, index) => result.status === 'fulfilled' ? [[parts[index], result.value]] : []));
 }

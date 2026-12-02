@@ -43,6 +43,17 @@ The [private listener dashboard](https://supabase.com/dashboard/project/qjyejfox
 The music engine and design come from [Doodlekeeper 0.16b](https://github.com/moswald14/doodletick/tree/0.16b/keeper). Doodle Jazz source is licensed under GPL-3.0-only. The [VDO.Ninja SDK license](./vdoninja-sdk-license.txt) covers the vendored casting SDK.
 
 
+## Render a three-hour station edition
+
+Copy a settings link from **Share**, then run these commands from the repository with Node, Python 3 and FFmpeg installed. Set `FFMPEG` to the executable path if needed. Choose `sleepy` or `uppy` and supply a release date and a fresh cover image.
+
+```sh
+node scripts/render-station-edition.mjs "SETTINGS_URL" sleepy 2026-12-02 mix
+python scripts/package-station-video.py mix cover.png release "Your title" "Your introduction"
+```
+
+The opening keeps the station's trio and meter. Each five-minute change uses the selected mood and the station's key and meter shuffle preferences. The music stays with the ensemble for all 36 chapters. The render saves a stereo WAV and the chapter seeds and settings. Packaging produces a 1080p MP4 with chapters, cover thumbnail, upload description and verification results. The description includes the station, Windows download and sample credits.
+
 ## Windows app
 
 [Download Doodle Jazz Desktop for Windows x64](https://github.com/moswald14/doodle-jazz/releases/latest). The portable app runs offline. In version 2.0.4 or later, use **Updates → Check for Windows app update…** to install newer Windows versions from inside the app.
