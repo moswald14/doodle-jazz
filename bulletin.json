@@ -1,14 +1,15 @@
 {
   "topic": "Good news from around the world",
-  "script": "Jersey City announced on November 17, 2026, a 2027 parks plan to advance long-delayed projects, improve neighborhood facilities and preserve open space across all six wards, Mayor James Solomon said.",
-  "publishedAt": "2026-12-01T16:14:36.053Z",
+  "script": "Art Bridges Foundation will give more than $9.5 million to 61 U.S. museums in 2027, helping support free admission and community programs, Axios reported on November 19, 2026.",
+  "publishedAt": "2026-12-02T13:58:05.441Z",
   "sources": [
     {
-      "url": "https://www.jerseycitynj.gov/news/investment_in_parks_across_all_six_wards?utm_source=openai",
-      "title": "Investment in Parks Across All Six Wards - City of Jersey City"
+      "url": "https://www.axios.com/local/nw-arkansas/2026/11/19/art-bridges-free-museum-admission-funding?utm_source=openai",
+      "title": "Art Bridges extends commitment for museum access"
     }
   ],
   "recent": [
+    "Jersey City announced on November 17, 2026, a 2027 parks plan to advance long-delayed projects, improve neighborhood facilities and preserve open space across all six wards, Mayor James Solomon said.",
     "The Isabella Stewart Gardner Museum in Boston will host “Bright Lights on a Winter’s Night,” a free Thursday-night event with art, music and community activities, on December 3, 2026.",
     "The 2026 Fall Jazz Festival at NYU Steinhardt runs from November 30 through December 10, with free concerts by students and faculty at Frederick Loewe Theatre. Registration is required."
   ]
