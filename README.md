@@ -10,6 +10,8 @@ Polka plays in two with accordion-style reeds and alternating bass. Jazz waltz s
 
 Under **Genre**, choose a preset to set all three players. The instrument controls group genre, level, and mute. Change any instrument genre to create a **Custom** mix that uses the preset's chord chart. The parts share the same key, tempo, and beats per bar. Changes take effect on the next bar and travel with saved stations and copied links.
 
+Select the star beside Piano, Bass, or Drums to feature that player. The featured part gets more musical detail while the other two support it. Choose **Even mix** to clear the star. The choice travels with saved stations and copied links.
+
 **Shuffle the trio** changes one or two instrument genres and brings the mix in at the next phrase. **Undo** restores the previous choices. An active saved beatMAP takes priority over the drummer's genre.
 
 Choose **Mood** beside Auto-shuffle. Sleepy keeps the band at 55–82 BPM with softer drums. Focus stays at 84–112 BPM with smaller changes. Uppy runs at 118–156 BPM with a brighter mix and stronger beat. Balanced uses the full range. Mood guides random and scheduled shuffles. Opening a station yourself recalls its saved mix.

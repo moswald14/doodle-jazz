@@ -10,7 +10,7 @@ import * as settings from '../jazz-settings.mjs';
 import { DJ_GENRES as DJ_STYLES, genreMeter } from '../jazz-genres.mjs';
 import { DJ_NOTES, DJRandom, djClamp } from '../jazz-core.mjs';
 import { JAZZ_DEFAULT_SETTINGS, validateJazzArrangement, validateRadioSettings } from '../jazz-radio-contract.mjs';
-import { makeJazzSettingsLink, readJazzSettingsLink } from '../jazz-share.mjs';
+import { decodeJazzNumber, encodeJazzNumber, makeJazzSettingsLink, readJazzSettingsLink } from '../jazz-share.mjs';
 import { makeJazzStationLink, readJazzStationLink, normalizeStationName, stationCode } from '../jazz-station-link.mjs';
 
 const address = 'https://example.invalid/doodle-jazz/';
@@ -35,7 +35,9 @@ test('Balanced keeps the original seeded mixes for an existing arrangement and r
     const options = { keepDrums: !!(seed & 1), varyKey: !!(seed & 2), varyMeter: !!(seed & 4) };
     const original = settings.djShuffleSettings(current, seed, options);
     assert.deepEqual(settings.djShuffleSettings({ ...current, mood: 'balanced' }, seed, options), original);
-    rows.push(original);
+    assert.equal(original.featuredPlayer, 'none');
+    const { featuredPlayer, ...previousFields } = original;
+    rows.push(previousFields);
   }
   // Captured from the pre-mood implementation across every genre and option.
   assert.equal(createHash('sha256').update(JSON.stringify(rows)).digest('hex'),
@@ -50,6 +52,111 @@ test('Balanced keeps the original seeded mixes for an existing arrangement and r
   assert.equal(readJazzSettingsLink(link).bassSolos, false);
   assert.equal((await readJazzStationLink(await makeJazzStationLink(address, current, 73, [], 'Existing station'))).settings.tempo, 112);
   assert.deepEqual(readJazzSettingsLink(link), readJazzSettingsLink(makeJazzSettingsLink(address, { ...current, mood: 'uppy' }, 'band')));
+});
+
+test('neutral feature stars preserve the exact J1–J8 URLs and read earlier settings and station formats', async () => {
+  const original = { ...JAZZ_DEFAULT_SETTINGS, ...playback, bassSolos: true };
+  delete original.featuredPlayer;
+  // Captured from the writer before adding the feature-star field.
+  const legacy = [
+    [{}, 'J1dldeQ3MyQHR'],
+    [{ style: 'waltz' }, 'J2DGNbOeOjZVCb'],
+    [{ pianoStyle: 'cool' }, 'J33mrr0ssEqqwrC'],
+    [{ shuffleMinutes: 5 }, 'J4IwLH4QNCGGkCk'],
+    [{ volume: 110, shuffleMode: 'mixed' }, 'J510RqLIH5PfsDjF'],
+    [{ singer: true }, 'J683akkMBaj9HTBs'],
+    [{ sax: true }, 'J7G7BVUiNBSIYwNd'],
+    [{ bassSolos: false }, 'J824vU3xizTeOVX2z']
+  ];
+  for (const [patch, code] of legacy) {
+    const current = { ...original, ...patch }, link = address + '?' + code;
+    assert.equal(makeJazzSettingsLink(address, current, 'band'), link);
+    assert.equal(makeJazzSettingsLink(address, { ...current, featuredPlayer: 'none' }, 'band'), link);
+    assert.equal(readJazzSettingsLink(link).featuredPlayer, 'none');
+  }
+  const olderJSON = address + '?settings=' + encodeURIComponent(JSON.stringify({ ...original, version: 1, drumSource: 'band' }));
+  assert.equal(readJazzSettingsLink(olderJSON).featuredPlayer, 'none');
+  const s1 = 'S1439604c6c08fd1be0c81d2dd692e602fhcpXE3DFMDYLCjWA9E8H5OXFGgLowlQ';
+  const s2 = 'S2qwL73EqFdeESoxc2IbggBeuyjy7xAKiC2AG';
+  const compressed = 'S22un8GnBxwiSgTmioR2hNlmBySf5ORoqAXWsGo08hR2DxptDKA6GY0x0wjx9UuBL7HmWGotaLvxfPhYJnfuFPOClHolhK75jDEaaJzizsglAqrSnuaquULsASRdIzXNiNRHBqezFYkAPBG50n0AcVT10MMrxOtGuYepJtHFrmBuRme0stHunokXsZbdZ7z';
+  for (const code of [s1, s2, compressed]) {
+    const station = await readJazzStationLink(address + '?' + code);
+    assert.equal(station.settings.featuredPlayer, 'none');
+    assert.equal(station.seed, 73); assert.equal(station.name, 'Old');
+    assert.equal(station.progressions.length, code === compressed ? 32 : 0);
+  }
+  assert.equal(await makeJazzStationLink(address, original, 73, [], 'Old'), address + '?' + s2);
+  assert.equal(await makeJazzStationLink(address, { ...original, featuredPlayer: 'none' }, 73, [], 'Old'), address + '?' + s2);
+});
+
+function stationPayload(link) {
+  let number = decodeJazzNumber(new URL(link).search.slice(3));
+  const bytes = [];
+  while (number > 1n) { bytes.unshift(Number(number & 255n)); number >>= 8n; }
+  assert.equal(number, 1n);
+  return bytes.slice(8);
+}
+
+test('each single feature star round-trips in settings and S2 stations without changing the other choices', async () => {
+  const original = { ...JAZZ_DEFAULT_SETTINGS, ...playback, style: 'modal', pianoStyle: 'cool', bassStyle: 'manouche',
+    beatPattern: 'swing', keyRoot: 9, beatsPerBar: 7, phraseBars: 8, singer: true, sax: true,
+    pianoSolos: false, bassSolos: true, drumFills: false, shuffleMinutes: 15, shuffleMode: 'mixed',
+    shuffleKey: true, shuffleMeter: true, trackMutes: { piano: false, bass: true, drums: false } };
+  const before = plain(original);
+  for (const featuredPlayer of ['none', 'piano', 'bass', 'drums']) {
+    const current = { ...original, featuredPlayer }, link = makeJazzSettingsLink(address + '?old=1#old', current, 'band');
+    const decoded = readJazzSettingsLink(link);
+    assert.equal(new URL(link).search.startsWith('?J9'), featuredPlayer !== 'none');
+    assert.equal(new URL(link).hash, '');
+    assert.equal(decoded.featuredPlayer, featuredPlayer);
+    for (const [key, value] of Object.entries(current)) assert.deepEqual(decoded[key], value, key);
+    const saved = await readJazzStationLink(await makeJazzStationLink(address, current, 0xffffffff, [], 'One star'));
+    assert.deepEqual(saved.settings, decoded);
+    assert.equal(saved.seed, 0xffffffff); assert.equal(saved.name, 'One star');
+  }
+  assert.deepEqual(original, before);
+});
+
+test('J9 maximum settings fit twelve packed bytes and bounded uncompressed stations without using the compression marker', async t => {
+  const maximum = { style: 'manouche', tempo: 180, swing: 72, room: 100, piano: 100, bass: 100, drums: 100,
+    volume: 110, beatsPerBar: 7, phraseBars: 32, keyRoot: 11, beatPattern: 'manouche', pianoStyle: 'manouche', bassStyle: 'manouche',
+    beatOnly: true, favorLikes: true, muted: true, night: true, neverStop: true, voice: true,
+    trackMutes: { piano: true, bass: true, drums: true }, shuffleMinutes: 60, shuffleMode: 'mixed',
+    singer: true, shuffleKey: true, shuffleMeter: true, sax: true, pianoSolos: true, bassSolos: true, drumFills: true, featuredPlayer: 'drums' };
+  const link = makeJazzSettingsLink(address, maximum, 'band'), code = new URL(link).search.slice(1);
+  assert.match(code, /^J9[0-9A-Za-z]{16}$/);
+  const decoded = readJazzSettingsLink(link);
+  for (const [key, value] of Object.entries(maximum)) assert.deepEqual(decoded[key], value, key);
+  assert.throws(() => readJazzSettingsLink(address + '?J9' + encodeJazzNumber(decodeJazzNumber(code.slice(2)) + 1n)), /Invalid settings code/);
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'CompressionStream');
+  Object.defineProperty(globalThis, 'CompressionStream', { configurable: true, value: undefined });
+  t.after(() => descriptor ? Object.defineProperty(globalThis, 'CompressionStream', descriptor) : delete globalThis.CompressionStream);
+  const favorites = Array.from({ length: 32 }, (_, index) => ({ style: 'manouche', tonic: index % 12, weight: index + 1,
+    chords: Array.from({ length: 8 }, (_, chord) => ({ root: chord, quality: 'maj9' })) }));
+  const name = '界'.repeat(48), stationLink = await makeJazzStationLink(address, maximum, 0xffffffff, favorites, name);
+  assert(stationCode.test(new URL(stationLink).search.slice(1)));
+  const payload = stationPayload(stationLink);
+  assert.equal(payload[0], 0x8c); assert.equal(payload.length, 514);
+  const station = await readJazzStationLink(stationLink);
+  assert.deepEqual(station.settings, decoded); assert.deepEqual(station.progressions, favorites); assert.equal(station.name, name);
+});
+
+test('compressed J9 stations retain the feature star and malformed feature selections fail closed', async () => {
+  const favorites = Array.from({ length: 32 }, () => ({ style: 'swing', tonic: 0, weight: 3,
+    chords: [{ root: 0, quality: 'maj9' }, { root: 2, quality: 'm9' }, { root: 7, quality: '13' }] }));
+  for (const featuredPlayer of ['piano', 'bass', 'drums']) {
+    const current = { ...JAZZ_DEFAULT_SETTINGS, ...playback, featuredPlayer };
+    const link = await makeJazzStationLink(address, current, 73, favorites, 'Compressed star');
+    assert.equal(stationPayload(link)[0], 0x80);
+    const station = await readJazzStationLink(link);
+    assert.equal(station.settings.featuredPlayer, featuredPlayer); assert.deepEqual(station.progressions, favorites);
+  }
+  for (const featuredPlayer of ['sax', 'piano,bass', ['piano', 'bass'], { piano: true }, 1]) {
+    const current = { ...JAZZ_DEFAULT_SETTINGS, ...playback, featuredPlayer };
+    assert.throws(() => makeJazzSettingsLink(address, current, 'band'));
+    await assert.rejects(makeJazzStationLink(address, current, 73, []));
+  }
+  for (const code of ['J9', 'J9_', 'J9' + 'z'.repeat(17)]) assert.throws(() => readJazzSettingsLink(address + '?' + code));
 });
 
 test('moods are deterministic, varied, bounded and keep excluded controls and musical options intact', () => {
