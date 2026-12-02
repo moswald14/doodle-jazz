@@ -281,3 +281,9 @@ main { padding-top: 12px; }
   #player .quiet-button { padding-inline: 8px; }
   .jazz-quick-controls { grid-template-columns: 1fr; gap: 6px; }
 }
+
+.android-only { display: none; }
+.android-app .android-only { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; }
+.android-app .android-hide, .android-app #tip-creator, .android-app #earlier-recordings { display: none; }
+.android-app .announcer-settings-fields { grid-template-columns: minmax(0, 1fr); }
+.android-app #android-station-link { color: var(--ink); background: var(--white); border: 1px solid var(--line); border-radius: 5px; padding: 8px 12px; }

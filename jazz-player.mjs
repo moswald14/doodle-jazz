@@ -9,10 +9,10 @@ import { makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=1
 import { makeJazzStationLink, readJazzStationLink } from './jazz-station-link.mjs?v=9';
 import { createJazzStations, loadLastJazzStation } from './jazz-stations.mjs?v=12';
 import { createJazzBandUI } from './jazz-band-ui.mjs?v=14';
-import { createJazzAnnouncer, createJazzVoiceSettings } from './jazz-announcer.mjs?v=9';
+import { createJazzAnnouncer, createJazzVoiceSettings } from './jazz-announcer.mjs?v=10';
 import { createJazzBroadcast } from './jazz-broadcast.mjs?v=6';
 import { makeJazzScatBank } from './jazz-scat.mjs';
-import { createJazzAudioPath } from './jazz-audio-path.mjs?v=1';
+import { createJazzAudioPath } from './jazz-audio-path.mjs?v=2';
 import { parseJazzDotVoice } from './jazz-dot-voices.mjs';
 import { JAZZ_DEFAULT_SETTINGS, validateJazzArrangement } from './jazz-radio-contract.mjs?v=6';
 import { loadLearnedProgressions, readLegacyProgressions, rememberLikedProgression, showEarlierRecordings } from './jazz-library.mjs?v=10';
@@ -22,6 +22,9 @@ import { loadBeatmapProjects } from './beatmap/live-project.mjs';
 
 void (async () => {
   const $ = id => document.getElementById(id), storageKey = 'doodle-jazz-browser-v1';
+  const android = window.doodleJazzAndroid;
+  const shareAddress = android ? 'https://moswald14.github.io/doodle-jazz/' : location.href;
+  if (android) document.documentElement.classList.add('android-app');
   $('desktop-download').hidden = typeof window.doodleJazzDesktopVoice !== 'function' || Boolean(window.doodleJazzDesktopUpdates);
   const parts = ['piano', 'bass', 'drums'];
   const guestPlayers = [['tenor-sax', 'sax'], ['scat-singer', 'singer']];
@@ -89,6 +92,10 @@ void (async () => {
   const drumSourceKey = 'doodle-jazz-drum-source-v1';
   let drumSelection = { beatmap: null, beatmapRevision: 0 };
   const voiceSettings = createJazzVoiceSettings();
+  if (android) {
+    voiceSettings.news = false;
+    voiceSettings.spots = false;
+  }
   const announcer = createJazzAnnouncer({
     getContext: () => state === 'playing' ? context : null,
     volume: preview => (preview || prefs.voice) && !prefs.muted ? prefs.volume * voiceSettings.volume / 10000 : 0,
@@ -285,6 +292,7 @@ void (async () => {
     }
     document.body.classList.toggle('playing', playing);
     document.body.dataset.audioState = next;
+    if (changed) android?.state(next, $('track-name').textContent);
     $('play-text').textContent = playing ? 'Pause jazz' : next === 'starting' ? 'Warming up…' : next === 'paused' ? 'Resume jazz' : 'Play jazz';
     $('play').setAttribute('aria-label', $('play-text').textContent);
     $('play-icon').innerHTML = playing ? '<path d="M5 3h3v14H5Zm7 0h3v14h-3Z"/>' : '<path d="M5 2.7L17 10 5 17.3Z"/>';
@@ -294,7 +302,7 @@ void (async () => {
     paintShuffle();
     paintLeadSwitches();
     if (!playing) { $('signal').value = 0; document.querySelectorAll('.beat-dots i').forEach(e => e.classList.remove('active')); }
-    if ('mediaSession' in navigator) navigator.mediaSession.playbackState = playing ? 'playing' : next === 'paused' ? 'paused' : 'none';
+    if (!android && 'mediaSession' in navigator) navigator.mediaSession.playbackState = playing ? 'playing' : next === 'paused' ? 'paused' : 'none';
     paintBand();
     paintLike();
   }
@@ -494,7 +502,7 @@ void (async () => {
           notice('Playback paused. Press Resume jazz when you are ready.');
         }
       };
-      if ('mediaSession' in navigator) {
+      if (!android && 'mediaSession' in navigator) {
         if ('MediaMetadata' in window) navigator.mediaSession.metadata = new MediaMetadata({ title: 'Doodle Jazz', artist: 'Doodleverse', album: 'The everlasting trio' });
       }
       openingOverrides.clear();
@@ -513,8 +521,9 @@ void (async () => {
       musicGate.gain.setTargetAtTime(1, ctx.currentTime, 0.018);
     }
   }
-  async function pause() {
-    if (busy || !context || state !== 'playing' || prefs.neverStop) return;
+  async function pause(force = false) {
+    if (force && state === 'starting') { stop(); return; }
+    if (busy || !context || state !== 'playing' || (prefs.neverStop && !force)) return;
     busy = true;
     try {
       announcer.cancel(false);
@@ -758,7 +767,8 @@ void (async () => {
     share.open = false;
     field.value = link;
     try {
-      await navigator.clipboard.writeText(link);
+      if (android) android.copy(link);
+      else await navigator.clipboard.writeText(link);
       field.hidden = true;
       status.textContent = label + ' link copied.';
       share.querySelector('summary').focus({ preventScroll: true });
@@ -772,12 +782,12 @@ void (async () => {
   $('copy-settings').addEventListener('click', () =>
     void copyLink('Settings', async () => {
       await initialDrums;
-      return makeJazzSettingsLink(location.href, prefs, drumSelection.beatmap ? 'beatmap' : 'band');
+      return makeJazzSettingsLink(shareAddress, prefs, drumSelection.beatmap ? 'beatmap' : 'band');
     }));
   function stationLink(name = activeStation?.name || $('station-name').placeholder) {
     const seed = lastInfo?.seed ?? activeStation?.seed ?? openingSeed;
     const settings = { ...prefs, trackMutes: { ...prefs.trackMutes } };
-    return initialMemory.then(() => makeJazzStationLink(location.href, settings, seed, favoriteProgressions, name));
+    return initialMemory.then(() => makeJazzStationLink(shareAddress, settings, seed, favoriteProgressions, name));
   }
   $('copy-station').addEventListener('click', () => void copyLink('Station', () => stationLink()));
   $('mute').addEventListener('click', () => { prefs.muted = !prefs.muted; masterVolume(); paintPrefs(); save(); });
@@ -814,7 +824,7 @@ void (async () => {
     else if (event.key.toLowerCase() === 'm') $('mute').click();
     else if (event.key.toLowerCase() === 'n') void moveStation(1);
   });
-  if ('mediaSession' in navigator) for (const [action, handler] of [['play', play], ['pause', pause], ['stop', stopPlayback], ['nexttrack', () => moveStation(1)], ['previoustrack', () => moveStation(-1)]]) {
+  if (!android && 'mediaSession' in navigator) for (const [action, handler] of [['play', play], ['pause', () => pause()], ['stop', stopPlayback], ['nexttrack', () => moveStation(1)], ['previoustrack', () => moveStation(-1)]]) {
     try { navigator.mediaSession.setActionHandler(action, handler); } catch (_) {}
   }
   window.addEventListener('pagehide', stop);
@@ -847,6 +857,21 @@ void (async () => {
   paintStationName();
   showEarlierRecordings(playSavedGroove);
   paintPrefs(); paintState('idle'); requestAnimationFrame(meterTick);
+  android?.connect({
+    pause: () => pause(true),
+    stop,
+    next: () => moveStation(1),
+    previous: () => moveStation(-1),
+    async open(url) {
+      try {
+        const station = await readJazzStationLink(url);
+        const settings = station?.settings ?? readJazzSettingsLink(url);
+        if (!settings) throw new Error('Missing station');
+        openStation(station ?? { name: '', seed: djTimeSeed(), settings, progressions: [] });
+      } catch { notice('That Doodle Jazz link could not be opened.', true); }
+    }
+  });
+  if (android) $('android-station-link').addEventListener('click', android.openStation);
   if (sharedStation) notice((sharedStation.name ? 'Station “' + sharedStation.name + '” loaded.' : 'Shared station loaded.') + ' Press Play jazz to start.');
   else if (sharedSource) notice('Shared settings loaded. Press Play jazz to start.');
   if (invalidSettingsLink) notice('This settings link could not be loaded. Press Play jazz to start with your usual settings.', true);

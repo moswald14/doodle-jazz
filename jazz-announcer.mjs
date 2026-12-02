@@ -2,8 +2,8 @@
 const defaultSignoff = 'This is Chad with Doodle Jazz.';
 const deviceDefault = 'device-default';
 
-function desktopVoice() {
-  const synthesize = window.doodleJazzDesktopVoice;
+function offlineVoice() {
+  const synthesize = window.doodleJazzAndroid?.synthesize ?? window.doodleJazzDesktopVoice;
   return typeof synthesize === 'function' ? synthesize : null;
 }
 
@@ -44,11 +44,12 @@ export function createJazzVoiceSettings() {
     oneLiners: stored?.oneLiners !== false
   };
   const speech = window.speechSynthesis;
-  const local = desktopVoice();
+  const local = offlineVoice();
+  const voiceName = window.doodleJazzAndroid ? 'Android voice' : 'Piper Joe';
   function populate() {
     const options = localEnglishVoices(speech);
     const fallback = new Option('Device default', local ? deviceDefault : '');
-    const choices = local ? [new Option('Piper Joe (offline)', ''), fallback] : [fallback];
+    const choices = local ? [new Option(voiceName + ' (offline)', ''), fallback] : [fallback];
     voice.replaceChildren(...choices, ...options.map(item => new Option(item.name, item.voiceURI)));
     voice.value = local && settings.voice === deviceDefault || options.some(item => item.voiceURI === settings.voice) ? settings.voice : '';
   }
@@ -78,7 +79,8 @@ export function createJazzVoiceSettings() {
 
 export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => '', signoff = () => '', onStatus, onResumeFailure, fadeOut = () => {}, fadeIn = () => {} }) {
   const speech = window.speechSynthesis;
-  const local = desktopVoice();
+  const local = offlineVoice();
+  const voiceName = window.doodleJazzAndroid ? 'Android voice' : 'Piper Joe';
   let active = null;
   speech?.getVoices();
 
@@ -158,12 +160,12 @@ export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => 
     hold(job, caption).then(() => speakPart(job, 0)).catch(() => void finish(job, 'The announcer could not speak.', true));
   }
 
-  async function playDesktopVoice(job, text, caption, preview) {
+  async function playOfflineVoice(job, text, caption, preview) {
     let wav;
     try { wav = await local(text, job.abort.signal); }
     catch {
       if (active !== job || job.finishing) return;
-      const message = 'Piper Joe could not prepare this announcement.';
+      const message = voiceName + ' could not prepare this announcement.';
       if (!job.voice) { void finish(job, message); return; }
       job.result = message + ' Used the device voice.';
       playDeviceVoice(job, message + ' Using the device voice…');
@@ -176,13 +178,13 @@ export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => 
       job.url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
       const audio = job.audio = new Audio(job.url);
       audio.volume = Math.min(1, gain);
-      audio.onended = () => void finish(job, preview ? 'Piper Joe played offline.' : '');
-      audio.onerror = () => void finish(job, 'The Piper Joe audio could not play.');
-      await hold(job, caption || 'Chad · Piper Joe');
+      audio.onended = () => void finish(job, preview ? voiceName + ' played offline.' : '');
+      audio.onerror = () => void finish(job, voiceName + ' could not play.');
+      await hold(job, caption || 'Chad · ' + voiceName);
       if (active !== job || job.finishing) return;
       job.timeout = setTimeout(() => void finish(job, 'The announcer timed out.'), 65000);
       await audio.play();
-    } catch { void finish(job, 'The Piper Joe audio could not play.'); }
+    } catch { void finish(job, voiceName + ' could not play.'); }
   }
 
   function say(text, { preview = false, caption = '' } = {}) {
@@ -208,8 +210,8 @@ export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => 
     active = job;
     if (useLocal) {
       job.abort = new AbortController();
-      onStatus('Preparing Piper Joe…', true);
-      void playDesktopVoice(job, joined, caption, preview);
+      onStatus('Preparing ' + voiceName + '…', true);
+      void playOfflineVoice(job, joined, caption, preview);
     } else playDeviceVoice(job, caption || (preview ? 'Previewing voice…' : ''));
     return true;
   }

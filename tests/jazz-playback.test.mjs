@@ -107,3 +107,19 @@ test('Chad gets a full range of distinct lines before repeating', () => {
     previous = line;
   }
 });
+
+test('a late refill recovers smoothly after the output has started fading', () => {
+  messages = [];
+  const output = new BufferedJazzOutput();
+  output.port.onmessage({ data: { rendererPort: { postMessage() {} } } });
+  const block = () => ({ left: new Float32Array(4096).fill(.5), right: new Float32Array(4096).fill(.5), events: [] });
+  for (let i = 0; i < 32; i++) output.receive(block());
+  const left = new Float32Array(128), right = new Float32Array(128);
+  while (output.queued > 256) output.process([], [[left, right]]);
+  const before = left.at(-1);
+  assert(before > 0 && before < .25);
+  output.receive(block());
+  output.process([], [[left, right]]);
+  assert(left[0] > before && left[0] - before < .002, 'refill caused a step from ' + before + ' to ' + left[0]);
+  assert.equal(output.underruns, 0);
+});

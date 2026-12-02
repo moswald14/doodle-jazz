@@ -65,8 +65,8 @@ class BufferedJazzOutput extends AudioWorkletProcessor {
         }
       } else {
         for (let i = 0; i < count; i++) {
-          this.fade = Math.min(this.fade + 1, this.fadeFrames);
-          const gain = Math.min(this.fade, this.queued - i - 1) / this.fadeFrames;
+          this.fade = Math.min(this.fade + 1, this.fadeFrames, this.queued - i - 1);
+          const gain = this.fade / this.fadeFrames;
           left[written + i] = block.left[this.offset + i] * gain;
           right[written + i] = block.right[this.offset + i] * gain;
         }
