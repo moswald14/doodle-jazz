@@ -55,7 +55,8 @@ def package(args):
         if (wav.getnchannels(), wav.getframerate(), wav.getnframes()) != (2, edition["rate"], 10800 * edition["rate"]):
             raise ValueError("The stereo audio master must be exactly three hours.")
     mood = edition["mood"].capitalize()
-    release = "https://github.com/moswald14/doodle-jazz/releases/latest"
+    repository = "https://github.com/moswald14/doodle-jazz"
+    release = f"{repository}/releases/latest"
     download = release + "/download/Doodle-Jazz-Desktop-win-x64.exe"
     youtube_title = f"{args.title} | 3 Hours of {mood} DoodleJazz"
     if len(youtube_title) > 100:
@@ -80,7 +81,7 @@ def package(args):
     chapter_text = "\n".join(f"{timecode(c['start'])}  {c['title']}" for c in chapters)
     copy = (f"{args.intro}\n\nTo download Doodle Jazz, open GitHub and search for moswald14/doodle-jazz. "
             "Choose Releases, then Doodle-Jazz-Desktop-win-x64.exe for Windows or Source code for the project files.\n\n"
-            f"Windows x64 download\n{download}\n\nGitHub releases and source code\n{release}\n\n"
+            f"{repository}\n\nWindows x64 download\n{download}\n\nGitHub releases and source code\n{release}\n\n"
             f"Play the starting station\n{edition['stationUrl']}\n\n"
             f"Three hours of {mood.lower()} instrumental DoodleJazz. The band starts from the linked station and "
             "shuffles its arrangement every five minutes. Piano, upright bass and drums play together throughout.\n\n"
