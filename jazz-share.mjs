@@ -80,7 +80,7 @@ export function readJazzSettingsLink(address) {
   const older = params.get(parameter);
   if (older !== null) {
     if (older.length > 2048) throw new Error('This settings link is too large.');
-    return validateSettings(JSON.parse(older));
+    return validateSettings({ bassSolos: true, ...JSON.parse(older) });
   }
   const code = [...params.keys()].find(key => /^J[1-8]/.test(key));
   if (!code) return null;
@@ -96,7 +96,7 @@ export function readJazzSettingsLink(address) {
   }
   if (number !== 0n) throw new Error('Invalid settings code.');
   const { pianoMuted, bassMuted, drumsMuted, ...settings } = unpacked;
-  return validateSettings({ ...settings, version: 1, trackMutes: { piano: pianoMuted, bass: bassMuted, drums: drumsMuted } });
+  return validateSettings({ bassSolos: true, ...settings, version: 1, trackMutes: { piano: pianoMuted, bass: bassMuted, drums: drumsMuted } });
 }
 
 export function makeJazzSettingsLink(address, prefs, drumSource) {

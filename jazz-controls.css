@@ -20,8 +20,7 @@
 .masthead .dark-toggle[aria-pressed="true"] { background: var(--gold); color: #173a31; border-color: var(--gold); }
 .masthead .wordmark { margin: 0; font-family: inherit; }
 main { padding-top: 12px; }
-.transport > #mute { flex: none; }
-.groove-shelf button, .jazz-control-tools button, .jazz-share-options summary {
+.earlier-recordings button, .jazz-output #mute, .jazz-control-tools button, .jazz-share-options summary {
   border: 1px solid var(--line);
   border-radius: 5px;
   padding: 8px 12px;
@@ -30,15 +29,17 @@ main { padding-top: 12px; }
   font: 12px 'Segoe UI', Arial, sans-serif;
 }
 #status.notice { margin: 9px 2px 10px; }
-.groove-shelf { margin: -8px 0 22px; }
-.groove-shelf details { max-width: none; text-align: left; }
-.groove-shelf details + details { border-top: 1px solid var(--line); }
-.groove-shelf summary { padding: 10px 0; color: var(--ink); font-size: 13px; font-weight: 600; }
-.groove-shelf #library-status:empty { display: none; }
-.groove-shelf #saved-chords article { padding: 12px 0; }
-.groove-shelf #saved-chords .jazz-tool-actions { flex-wrap: wrap; gap: 6px; }
-.groove-shelf #saved-chords button { margin: 0; }
-.groove-shelf .saved-passage h3 { font: 17px Georgia, serif; }
+.earlier-recordings { margin: 4px 0 22px; border-top: 1px solid var(--line); font-size: 12px; }
+.earlier-recordings summary { width: fit-content; padding: 9px 2px; color: var(--muted); cursor: pointer; }
+.earlier-recordings ul { max-height: 230px; overflow: auto; padding: 0; list-style: none; }
+.earlier-recordings li { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; padding: 8px 2px; border-top: 1px solid var(--line); }
+.earlier-recordings li span { padding-inline-end: 6px; }
+.earlier-recordings p:empty { display: none; }
+.jazz-output { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; font-size: 12px; }
+.jazz-output input { width: clamp(76px, 12vw, 130px); min-width: 0; accent-color: var(--ink); }
+.jazz-output output { width: 4ch; text-align: end; font-variant-numeric: tabular-nums; }
+.jazz-output #mute { min-width: 64px; margin-inline-start: 4px; }
+.jazz-output #mute[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 
 #jazz-controls {
   margin: 0 0 20px;

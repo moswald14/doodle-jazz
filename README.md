@@ -2,7 +2,7 @@
 
 [Listen to Doodle Jazz](https://moswald14.github.io/doodle-jazz/).
 
-Doodle Jazz plays original jazz in your browser. In the Renaissance sessions, the upright bass answers the piano and the player highlights the current chord within the eight most recent changes. **I dig this!** sits alongside **Play jazz**. Save or open stations beside the **Controls** heading. Leave the name blank to save the station under the current stage title. The circle of fifths selects the key, with beats per bar and phrase length inside the circle.
+Doodle Jazz plays original jazz in your browser. **I dig this!** sits alongside **Play jazz**. Save or open stations beside the **Controls** heading. Leave the name blank to save the station under the current stage title. The circle of fifths selects the key, with beats per bar and phrase length inside the circle.
 
 The band uses lossless recordings of grand piano, upright bass, acoustic drums, and tenor sax, with synthesized alternatives if the samples are unavailable. In swing, the drummer keeps time on the ride, closes the hi-hat on two and four, and answers the lead in the gaps. Cool jazz uses recorded brushes. **New set** and **Shuffle the trio** take effect when the current four-bar phrase ends, and larger tempo changes ease in over three bars. [Sound credits](sounds/)
 
@@ -18,11 +18,11 @@ Each genre has its own artwork and title vocabulary. The stage title is generate
 
 **Tenor sax** is on by default for fresh sessions. The sax plays short pickups and trades four-bar solos with piano, bass, and the optional **Scat singer**. **Cue sax solo** brings the horn in at the next phrase. The piano and bass each have a **Solo** checkbox. **Drum fills** adds short phrase-ending fills to the band's drum patterns. These switches travel with saved stations and share links. Sax and scat notes appear on the melody line, while bass solos appear on the bass staff. Beat-only arrangements play drums.
 
-Open **Live sheet music** to see the piano, bass, drums, and chords. The cursor follows the current beat. Turn off **Follow live** to read a recent measure. **Print score + tabs** makes a combined layout, and **Print tabs** prints only the tablature. Once more than one measure is available, both layouts spread the music over two sides. Choose **Two-sided** and **Flip on long edge** in the print dialog to use one sheet. Live print takes up to the last 12 measures. Saved grooves print their original measures. [Notation licenses](vendor/)
+**Previous** and **Next** move through your saved stations. If there is no other saved station, **Next** starts a different set and **Previous** can return to an earlier set from this session. The last opened station is remembered on this device.
 
-Choose **Tablature** in **Live sheet music** to switch views during playback. The tabs use standard six-string guitar and four-string bass tuning. The guitar keeps the piano melody and may move accompaniment notes between octaves for playable fingering. The print layout aligns the guitar and bass tabs beneath their staves, with one set of chord symbols and one drum staff for each line of music.
+**I dig this!** remembers the recent chord progression in the background. When **Recall liked progressions** is on, the band sometimes works those changes into a later chorus. The compact **Earlier recordings** drawer gives you access to the audio saved by previous versions.
 
-**I dig this!** saves an eight-chord recording, its sheet music and tabs, and any beatMAP that was playing when you clicked. Open **Saved grooves → Sheet music & tabs** to read or print that recorded passage. The cursor follows its audio replay. Saved grooves also offer the editable beatMAP and **Play with band** when a beatMAP is available.
+The player renders audio in advance and fills up to about eight seconds ahead. Output volume and mute apply immediately. Musical changes join the band at a bar or phrase boundary. The band gives one player a four-bar feature about every two minutes. Bass solos can be enabled in the bass controls.
 
 Jazz starts with band drums by default. Existing beatMAP grooves can still be replayed from **Saved grooves**. Choose a **Drum genre** to return to the band kit.
 

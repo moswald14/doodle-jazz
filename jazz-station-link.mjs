@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { decodeJazzNumber, encodeJazzNumber, jazzSettingsCodeLength,
-  makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=9';
+  makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=10';
 import { validateJazzProgression } from './jazz-name-contract.mjs?v=4';
 
 const compactPrefix = 'S2';

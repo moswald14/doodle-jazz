@@ -28,6 +28,16 @@ const DJ_SOLO_RHYTHMS = [
   [[.75, 1.25, 2, 2.75], [.5, 1.25, 2.5, 3.5], [0, .5, 1.25, 2, 2.75], [0, 1, 1.5]]
 ];
 const DJ_SOLO_RANGE = { sax: [54, 76, 64], bass: [43, 65, 53], scat: [57, 76, 67], piano: [60, 84, 72] };
+export const JAZZ_SOLO_INTERVAL = 120;
+const saxSoloRhythm = [[.5, 1.5, 2, 3.5], [0, 1.25, 2.5], [1, 1.5, 2, 2.75, 3.5], [.5, 2]];
+const pianoSoloRhythm = [[0, .75, 1.5, 2.5], [.5, 1.5, 1.75, 2, 3.5], [0, .5, 1, 2, 2.5, 3], [.5, 1.25, 2]];
+const drumSoloRhythm = [
+  [['kick', 0, .48], ['ride', .5, .31], ['brush', 1.25, .25], ['snare', 1.75, .6], ['kick', 2.5, .36], ['snare', 3, .47]],
+  [['kick', 0, .43], ['foot', .75, .32], ['snare', 1.5, .45], ['brush', 2, .22], ['snare', 2.25, .5], ['ride', 3.5, .4]],
+  [['kick', 0, .45], ['stick', .75, .33], ['snare', 1.25, .46], ['brush', 1.5, .23], ['snare', 1.75, .56],
+    ['kick', 2.5, .41], ['ride', 3, .42], ['snare', 3.5, .66]],
+  [['kick', 0, .47], ['snare', .5, .39], ['brush', 1.25, .27], ['snare', 1.5, .6], ['kick', 2.25, .42], ['ride', 2.5, .58]]
+];
 const DJ_LEAD_ACCENTS = [1, .72, .9, .64, .81];
 const DJ_GENRE_RHYTHMS = {
   bebop: [[0, 0.5, 1.5, 2.5], [0.5, 1, 1.5, 2.5], [0, 0.5, 1, 2.5]],
@@ -230,8 +240,9 @@ class DJComposer {
     this.motif = [...DJ_MOTIFS[(seed >>> 0) % DJ_MOTIFS.length]];
     this.phrase = null; this.lastVoicing = [];
     this.solo = null; this.soloCursor = 0; this.saxQueued = false;
+    this.playedSeconds = 0; this.nextSoloAt = JAZZ_SOLO_INTERVAL;
     this.favorite = null;
-    this.recallNext = true;
+    this.favoriteForWholeChart = false;
     this.requestedProgression = null;
   }
   configure(change) {
@@ -256,11 +267,9 @@ class DJComposer {
     Object.assign(this.config, validateJazzArrangement({ ...this.config, ...change }));
     if (Object.hasOwn(change, 'favoriteProgressions')) {
       this.config.favoriteProgressions = change.favoriteProgressions;
-      this.recallNext = true;
     }
     if (reset) {
       this.bar = 0; this.chorus = 0; this.set++;
-      this.recallNext = true;
       this.tonic = this.config.keyRoot === 'auto' ? DJ_STYLES[this.config.style].tonic : this.config.keyRoot;
       this.motif = [...this.rng.pick(DJ_MOTIFS)];
       this.phrase = null; this.favorite = null;
@@ -287,26 +296,32 @@ class DJComposer {
   }
   chooseProgression() {
     this.favorite = null;
+    this.favoriteForWholeChart = false;
     const choices = this.config.favorLikes ? this.config.favoriteProgressions.filter(entry => entry.style === this.config.style) : [];
-    const recall = this.recallNext;
-    this.recallNext = false;
-    // The legacy random stream is untouched when no matching feedback exists.
+    // Feedback nudges future choruses without forcing over the current tune.
     if (this.requestedProgression) {
       this.favorite = this.requestedProgression;
+      this.favoriteForWholeChart = true;
       this.requestedProgression = null;
-    } else if (!choices.length || (!recall && this.rng.next() >= 0.65)) return;
-    else if (recall) this.favorite = choices[0];
+    } else if (!choices.length || this.rng.next() >= 0.23) return;
     else {
-      let position = this.rng.next() * choices.reduce((sum, entry) => sum + entry.weight, 0);
-      this.favorite = choices.find(entry => (position -= entry.weight) < 0) || choices.at(-1);
+      let position = this.rng.next() * choices.reduce((sum, entry) => sum + Math.sqrt(entry.weight), 0);
+      this.favorite = choices.find(entry => (position -= Math.sqrt(entry.weight)) < 0) || choices.at(-1);
     }
     this.motif = [...this.rng.pick(DJ_MOTIFS)]; this.phrase = null;
   }
+  favoriteLength(length) {
+    if (!this.favorite) return 0;
+    return this.favoriteForWholeChart ? length : Math.min(Math.floor(length / 2), this.favorite.chords.length);
+  }
   chart() {
-    const source = this.favorite ? this.favorite.chords.map(chord => [{ root: (chord.root - this.favorite.tonic + 12) % 12,
-      quality: chord.quality, start: 0, beats: 4 }]) : this.genreChart();
+    const base = this.genreChart();
     const length = this.config.phraseBars === 'genre' ? DJ_STYLES[this.config.style].bars : this.config.phraseBars;
-    return source.length === length ? source : Array.from({ length }, (_, index) => source[index % source.length]);
+    const learned = this.favorite?.chords.map(chord => [{ root: (chord.root - this.favorite.tonic + 12) % 12,
+      quality: chord.quality, start: 0, beats: 4 }]);
+    const from = length - this.favoriteLength(length);
+    if (from === length && length === base.length) return base;
+    return Array.from({ length }, (_, index) => index < from ? base[index % base.length] : learned[(index - from) % learned.length]);
   }
   absoluteChord(c) { return { ...c, root: (c.root + this.tonic) % 12 }; }
   nearestPitch(pc, previous, low, high) {
@@ -316,7 +331,7 @@ class DJComposer {
     }
     return best;
   }
-  nextBar() {
+  nextBar({ drumTrackTaken = false } = {}) {
     this.applyPending();
     if (this.bar === 0) this.chooseProgression();
     const meter = this.config.beatsPerBar;
@@ -347,16 +362,23 @@ class DJComposer {
     };
     const phraseBar = this.bar % 4, phraseRole = ['call', 'repeat', 'answer', 'cadence'][phraseBar];
     const phraseNumber = this.chorus * chart.length / 4 + Math.floor(this.bar / 4);
-    const soloists = {
-      sax: this.config.sax, piano: this.config.pianoSolos, bass: this.config.bassSolos, scat: this.config.singer
-    };
+    const melodic = !this.config.beatOnly;
+    const fromFavorite = this.bar >= chart.length - this.favoriteLength(chart.length);
+    const drumsAvailable = !drumTrackTaken && !(fromFavorite && this.favorite?.part && this.config.beatPattern === 'genre');
+    const soloists = { sax: melodic && this.config.sax, piano: melodic && this.config.pianoSolos,
+      drums: drumsAvailable && this.config.drumFills, bass: melodic && this.config.bassSolos, scat: melodic && this.config.singer };
+    const soloStarted = phraseBar === 0 && this.playedSeconds >= this.nextSoloAt && Object.values(soloists).some(Boolean);
     if (phraseBar === 0) {
-      const players = Object.keys(soloists).filter(player => soloists[player]);
-      this.solo = this.config.beatOnly ? null : this.saxQueued && this.config.sax ? 'sax'
-        : players.length && phraseNumber % 2 === 1 ? players[this.soloCursor++ % players.length] : null;
-      this.saxQueued = false;
+      this.solo = null;
+      if (soloStarted) {
+        const players = Object.keys(soloists).filter(player => soloists[player]);
+        this.solo = this.saxQueued && soloists.sax ? 'sax' : players[this.soloCursor % players.length];
+        this.soloCursor = (players.indexOf(this.solo) + 1) % players.length;
+        this.nextSoloAt = this.playedSeconds + JAZZ_SOLO_INTERVAL;
+        if (this.solo === 'sax') this.saxQueued = false;
+      }
     }
-    if (this.config.beatOnly || !soloists[this.solo]) this.solo = null;
+    if (!soloists[this.solo]) this.solo = null;
     const solo = this.solo;
     const singer = solo === 'scat' || !solo && this.config.singer && !this.config.beatOnly &&
       (phraseRole === 'repeat' || this.bar % 8 === 7);
@@ -392,7 +414,8 @@ class DJComposer {
     else if (pianoStyle === 'latin') compRhythm = this.bar % 2 ? [0.5, 1, 1.5, 2.5, 3, 3.5] : [0, 0.5, 1.5, 2, 2.5, 3.5];
     else if (pianoStyle === 'funk') compRhythm = [0.25, 0.75, 1.75, 2.5, 3.25];
     compRhythm = expand(pianoFeel?.comp ?? compRhythm, pianoFeel?.cycle);
-    if (solo) compRhythm = compRhythm.filter((_, index) => index % 2 === 0);
+    if (solo === 'drums') compRhythm = phraseBar % 2 ? [] : compRhythm.slice(0, 1);
+    else if (solo) compRhythm = compRhythm.filter((_, index) => index % 2 === 0);
     for (const c of chords) {
       const rhythm = compRhythm.filter(b => b >= c.start && b < c.start + c.beats);
       if (!rhythm.length) continue;
@@ -418,7 +441,7 @@ class DJComposer {
       bassStyle === 'funk' ? [0, 0.75, 1.5, 2.75, 3.5] : bassStyle === 'bossa' ? [0, 1.5, 2, 3.5] : [0, 1, 2, 3]);
     const bassPulse = expand(bassPattern, bassFeel?.cycle);
     const bassBeats = replyBeats.length ? [...new Set([...bassPulse, ...replyBeats])].sort((a, b) => a - b) : bassPulse;
-    (solo === 'bass' ? [] : bassBeats).forEach((beat, i) => {
+    (solo === 'bass' ? [] : solo === 'drums' ? bassBeats.slice(0, 1) : bassBeats).forEach((beat, i) => {
       const pulseIndex = bassPulse.indexOf(beat), step = pulseIndex % bassPattern.length;
       const c = at(beat), intervals = DJ_CHORDS[c.quality];
       const span = (bassBeats[i + 1] ?? meter) - beat;
@@ -456,7 +479,10 @@ class DJComposer {
     // another direction/register, then a guide-tone cadence and real silence.
     // The motif remains recognizable during the solo and sparse choruses too.
     let leadBeats;
-    if (solo) {
+    if (solo === 'drums') leadBeats = [];
+    else if (solo === 'sax') leadBeats = saxSoloRhythm[phraseBar];
+    else if (solo === 'piano') leadBeats = pianoSoloRhythm[phraseBar];
+    else if (solo) {
       const rhythm = ((this.config.seed || 7) + phraseNumber) % DJ_SOLO_RHYTHMS.length;
       leadBeats = DJ_SOLO_RHYTHMS[rhythm][phraseBar];
     } else {
@@ -476,7 +502,7 @@ class DJComposer {
       const contour = (answer ? -1 : 1) * this.motif[i % this.motif.length];
       const [low, high, center] = solo ? DJ_SOLO_RANGE[solo] : [60, 84, this.phrase.anchor];
       const lift = solo ? [0, 3, 5, -2][phraseBar] : (answer ? 3 : 0);
-      const target = djClamp(center + lift + contour, low, high - 2);
+      const target = djClamp(solo ? this.lastMelody * .58 + (center + lift) * .42 + contour : center + lift + contour, low, high - 2);
       const tones = last && (solo || phraseRole === 'repeat' || phraseRole === 'cadence') ? [intervals[1], intervals[3]] :
         pianoStyle === 'modal' ? (style === 'modal' ? [0, 2, 3, 5, 7, 9, 10] : [0, 2, intervals[1], 5, intervals[2], 9, intervals[3]]) :
           pianoStyle === 'funk' ? (style === 'funk' ? [0, 3, 5, 7, 10] : [0, intervals[1], 5, intervals[2], intervals[3]]) : intervals;
@@ -505,15 +531,22 @@ class DJComposer {
         const pitch = this.nearestPitch(note, note > 76 ? note - 12 : note, 57, 76);
         add('scat', pitch, beat, phrasing, .52 * level, 'melody', 0, syllable);
       } else if (solo === 'sax') {
-        add('sax', note, beat, Math.min(last ? 1.25 : .78, gap * .87), [.59, .35, .47, .32, .42][i], 'melody');
+        const accent = [1, .76, .88, .68][i % 4];
+        const phrasing = Math.min(phraseBar === 3 && last ? 1.55 : i % 2 ? .52 : .91, gap * (last ? .92 : .82));
+        add('sax', note, beat, phrasing, (.50 + .12 * (phraseBar === 2)) * accent, 'melody');
       } else if (solo === 'bass') {
         add('bass', note, beat, Math.min(last ? 1.1 : .62, gap * .84), .7 * level);
       } else {
-        add(keyboard, note, beat, solo ? Math.min(last ? 1.1 : .68, gap * .8) : length, (solo ? .62 : .52) * level, 'melody');
+        const pianoLength = solo ? Math.min(last ? 1.1 : i % 2 ? .34 : .68, gap * .83) : length;
+        add(keyboard, note, beat, pianoLength, (solo ? .65 : .52) * level, 'melody');
+        if (solo === 'piano' && phraseBar === 3 && last) {
+          const harmony = this.nearestPitch(c.root + intervals[1], note - 5, low - 10, note - 2);
+          add(keyboard, harmony, beat, pianoLength * .82, .29, 'melody');
+        }
       }
     });
     // A short sax lick leaves the first half of the closing bar to the melody.
-    const saxPickup = !solo && this.config.sax && !this.config.beatOnly && phraseRole === 'cadence';
+    const saxPickup = !solo && this.config.sax && !this.config.beatOnly && phraseRole === 'cadence' && phraseNumber % 4 === 2;
     if (saxPickup) {
       const chord = at(meter - 1), tones = DJ_CHORDS[chord.quality];
       const first = this.nearestPitch(chord.root + tones[phraseNumber % 4 === 0 ? 2 : 0], 66, 54, 76);
@@ -528,9 +561,14 @@ class DJComposer {
       events.push({ instrument, role: 'drums', note: 0, beat, time, duration: 0, velocity });
     };
     const percussion = DJ_DANCE_FEELS[drumStyle];
-    const drumFill = this.config.drumFills && phraseRole === 'cadence';
     const pattern = (instrument, beats, level) => expand(beats, percussion?.cycle).forEach(beat => drum(instrument, beat, level));
-    if (percussion) {
+    if (solo === 'drums') {
+      const brushed = ['cool', 'waltz'].includes(drumStyle);
+      for (const [voice, beat, level] of drumSoloRhythm[phraseBar]) {
+        drum(brushed && voice === 'snare' ? 'brush' : voice, beat * meter / 4, level * (brushed ? .73 : 1));
+      }
+      if (meter >= 4 && phraseBar < 3) drum('foot', meter * .75, .23);
+    } else if (percussion) {
       for (const [instrument, beats, level] of percussion.drums) pattern(instrument, beats, level);
     } else if (drumStyle === 'cool') {
       pattern('sweep', [0, 2], .37);
@@ -567,35 +605,23 @@ class DJComposer {
         drum('kick', beat, beat === 0 ? .19 : .105);
         if (backbeat) {
           drum('foot', beat, .37);
-          if (!drumFill || beat < meter - 1) drum('ride', beat + .5, .24);
+          drum('ride', beat + .5, .24);
         }
       }
       const foreground = [...leadBeats, ...replyBeats];
       const gaps = Array.from({ length: meter }, (_, beat) => beat + .5)
-        .filter(beat => (!drumFill || beat !== meter - .5) && foreground.every(lead => Math.abs(lead - beat) > .27));
+        .filter(beat => foreground.every(lead => Math.abs(lead - beat) > .27));
       if (gaps.length && (phraseRole !== 'call' || drumStyle === 'bebop')) {
         drum(drumStyle === 'bebop' ? 'snare' : 'brush', this.drumFeel.pick(gaps), .24);
       }
-    }
-    if (drumFill) {
-      const punchy = ['bebop', 'funk', 'secondline', 'polka'].includes(drumStyle);
-      const voice = punchy ? 'snare' : ['latin', 'bossa'].includes(drumStyle) ? 'stick' : 'brush';
-      const level = punchy ? .37 : .27;
-      const offsets = this.drumFeel.pick([[.5, .25], [.75, .5, .25], [.75, .25]]);
-      offsets.forEach((offset, i) => {
-        const beat = meter - offset;
-        if (!events.some(event => event.instrument === voice && event.beat === beat)) {
-          drum(voice, beat, level * (i === offsets.length - 1 ? 1 : .68));
-        }
-      });
     }
     events.sort((a, b) => a.time - b.time);
     const info = { seed: this.config.seed || 7, style: this.config.style, tempo: this.config.tempo, swing: this.config.swing,
       beatsPerBar: meter, phraseBars: this.config.phraseBars, beatPattern: this.config.beatPattern,
       beatOnly: this.config.beatOnly, keyRoot: this.config.keyRoot, favorLikes: this.config.favorLikes, tonic: this.tonic,
       singer: this.config.singer, sax: this.config.sax, pianoSolos: this.config.pianoSolos,
-      bassSolos: this.config.bassSolos, drumFills: this.config.drumFills, solo, saxPickup, drumFill,
-      fromFavorite: this.favorite !== null,
+      bassSolos: this.config.bassSolos, drumFills: this.config.drumFills, solo, soloStarted, saxPickup,
+      fromFavorite,
       phase: phase + ' · ' + phraseRole, phraseRole,
       lead: this.config.beatOnly ? 'drums' : solo ?? (singer && leadBeats.length ? 'scat' : replyBeats.length ? 'bass' : 'piano'),
       keyboard, pianoStyle, bassStyle, drumStyle, partSwing: { piano: pianoSwing, bass: bassSwing, drums: drumSwing },
@@ -605,6 +631,7 @@ class DJComposer {
       chords: chords.map(c => ({ beat: c.start, text: DJ_NOTES[c.root] + c.quality,
         root: c.root, quality: c.quality, index: this.chordIndex++ })) };
     this.bar++;
+    this.playedSeconds += seconds * meter;
     if (this.bar === chart.length) {
       this.bar = 0; this.chorus++;
       if (this.chorus % 4 === 0) {
@@ -626,7 +653,7 @@ function validDrumKit(kit) {
     });
 }
 
-// All composition and timing run on the audio thread, independent of page timers.
+// The renderer owns the sample clock, independent of the page and its timers.
 class DJRenderer {
   constructor(rate, bank, config, notify = () => {}) {
     this.rate = rate; this.bank = bank; this.composer = new DJComposer(config); this.notify = notify;
@@ -797,7 +824,8 @@ class DJRenderer {
     const shortChop = this.info?.pianoStyle === 'manouche' && e.role === 'piano';
     this.voices.push({ data, rightData, speed, position: 0, age: 0, duration: Math.floor(e.duration * this.rate),
       tail: Math.floor(this.rate * (sax ? .115 : singing ? .095 : e.instrument === 'piano' && !shortChop ? .23 : .07)),
-      gain: e.velocity * gain, pitched,
+      gain: e.velocity * gain, pitched, attack: Math.ceil(this.rate * (pitched ? .0025 : .0007)),
+      endFade: Math.max(1, this.rate * .003 * speed),
       role: singing || sax ? e.instrument : e.role === 'melody' ? 'piano' : e.role,
       left: Math.sqrt((1 - pan) * 0.5), right: Math.sqrt((1 + pan) * 0.5) });
     this.maxVoices = Math.max(this.maxVoices, this.voices.length);
@@ -823,7 +851,7 @@ class DJRenderer {
           this.composer.configure({ tempo: Math.round(glide.from + (glide.to - glide.from) * ++glide.bar / 3) });
           if (glide.bar === 3) this.tempoGlide = null;
         }
-        const bar = this.composer.nextBar();
+        const bar = this.composer.nextBar({ drumTrackTaken: Boolean((this.pendingBeatmap ? this.pendingBeatmap.map : this.beatmap) || this.activePart || this.pendingPart) });
         bar.info.titleTempo = this.tempoGlide?.to ?? bar.info.tempo;
         this.updateDrumTrack();
         const matches = part => part.targetSet === bar.info.set && part.targetSeed === bar.info.seed;
@@ -837,7 +865,7 @@ class DJRenderer {
           }
           else this.notify({ partRejected: part.requestId, reason: 'SET_CHANGED' });
         }
-        const playedPart = this.activePart?.result || (bar.info.beatPattern === 'genre' ? this.composer.favorite?.part : null);
+        const playedPart = this.activePart?.result || (bar.info.fromFavorite && bar.info.beatPattern === 'genre' ? this.composer.favorite?.part : null);
         if (this.beatmap) {
           const map = this.beatmap;
           const measure = map.order[this.beatmapBar];
@@ -910,14 +938,18 @@ class DJRenderer {
         this.beatmap && !this.beatmap.loop && this.beatmapBar === this.beatmap.order.length && this.info.beatmapMeasure
       );
       const drumGain = this.levels.drums * (fadeDrums ? toBar / fadeFrames : 1);
+      const leaveMelody = !this.info.beatOnly && toBar < fadeFrames &&
+        (this.pendingScene?.composition.beatOnly || this.composer.pending?.beatOnly);
+      const melodyGain = leaveMelody ? Math.max(0, toBar / fadeFrames) : 1;
       let l = 0, r = 0;
       for (let j = this.voices.length - 1; j >= 0; j--) {
         const v = this.voices[j], at = Math.floor(v.position);
         const release = v.pitched ? djClamp(1 - (v.age - v.duration) / v.tail, 0, 1) : 1;
         if (at >= v.data.length - 1 || release <= 0) { this.voices.splice(j, 1); continue; }
         const fraction = v.position - at;
-        const gain = v.role === 'drums' ? drumGain : v.role === 'scat' || v.role === 'sax' ? .75 : this.levels[v.role];
-        const envelope = v.gain * release * gain;
+        const gain = v.role === 'drums' ? drumGain : melodyGain * (v.role === 'scat' || v.role === 'sax' ? .75 : this.levels[v.role]);
+        const edge = Math.min(1, v.age / v.attack, (v.data.length - at - 1) / v.endFade);
+        const envelope = v.gain * release * gain * edge;
         const value = v.data[at] + (v.data[at + 1] - v.data[at]) * fraction;
         const other = v.rightData ? v.rightData[at] + (v.rightData[at + 1] - v.rightData[at]) * fraction : value;
         l += value * envelope * v.left; r += other * envelope * v.right;

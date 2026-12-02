@@ -75,7 +75,7 @@ export function createJazzBandUI({ getSettings, getStation, changeSettings }) {
   const options = make('div');
   options.className = 'arrangement-toggles';
   const beatOnly = toggle('beat-only', 'Beat only', options);
-  const favor = toggle('favor-likes', 'Bring back saved grooves', options);
+  const favor = toggle('favor-likes', 'Recall liked progressions', options);
   const memory = make('p');
   memory.id = 'band-memory-status';
   section.append(heading, wheel, tools, keyStatus, options, memory);

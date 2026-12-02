@@ -12,7 +12,7 @@ function localEnglishVoices(speech) {
 }
 
 function speechParts(text) {
-  const limit = 96, parts = [];
+  const limit = 170, parts = [];
   for (let sentence of text.trim().split(/(?<=[.!?])\s+/u)) {
     while (sentence.length > limit) {
       const split = sentence.lastIndexOf(' ', limit);
@@ -76,7 +76,7 @@ export function createJazzVoiceSettings() {
   return settings;
 }
 
-export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => '', signoff = () => '', onStatus, onResumeFailure }) {
+export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => '', signoff = () => '', onStatus, onResumeFailure, fadeOut = () => {}, fadeIn = () => {} }) {
   const speech = window.speechSynthesis;
   const local = desktopVoice();
   let active = null;
@@ -106,6 +106,7 @@ export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => 
       try { await ctx.resume(); } catch { /* The transport can resume after a browser interruption. */ }
     }
     if (active !== job) return;
+    if (ctx && ctx === getContext() && ctx.state === 'running') fadeIn(ctx);
     active = null;
     onStatus(message || job.result || '', false);
     if (ctx && ctx === getContext() && ctx.state !== 'running') onResumeFailure();
@@ -120,12 +121,12 @@ export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => 
       utterance.voice = job.voice;
       utterance.lang = job.voice.lang;
       utterance.volume = job.gain;
-      utterance.rate = .96;
+      utterance.rate = .92;
       function settle(error) {
         if (active !== job || job.finishing || job.utterance !== utterance) return;
         job.utterance = null;
         clearTimeout(job.timeout);
-        if (!error) job.next = setTimeout(() => speakPart(job, index + 1), 45);
+        if (!error) job.next = setTimeout(() => speakPart(job, index + 1), 85);
         else if (retries && ['interrupted', 'canceled', 'audio-busy'].includes(error)) {
           job.next = setTimeout(() => speakPart(job, index, retries - 1), 120);
         } else void finish(job, 'The announcer could not finish speaking.');
@@ -140,7 +141,11 @@ export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => 
 
   function hold(job, caption) {
     job.holding = Boolean(job.context);
-    job.suspended = Promise.resolve().then(() => { if (active === job) return job.context?.suspend(); });
+    job.suspended = Promise.resolve().then(async () => {
+      if (active !== job || !job.context) return;
+      await fadeOut(job.context);
+      if (active === job && !job.finishing && job.context === getContext()) await job.context.suspend();
+    });
     onStatus(caption, true);
     return job.suspended;
   }

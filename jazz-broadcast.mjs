@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { jazzNewsFeed, jazzSponsor } from './jazz-site-config.mjs?v=3';
+import { createChadLines } from './jazz-chad.mjs?v=1';
 
 const minute = 60;
 const newsPollInterval = 5 * minute * 1000;
@@ -8,28 +9,6 @@ const maxNewsAge = 72 * 60 * 60 * 1000;
 const houseSpot = 'Enjoying the music? You can tip the creator of Doodle Jazz using the Tip link at the top of the page. Thanks for listening.';
 const sponsorSpot = jazzSponsor?.name?.trim() && jazzSponsor?.message?.trim()
   ? `This is a paid sponsorship from ${jazzSponsor.name.trim()}. ${jazzSponsor.message.trim().slice(0, 280)}` : '';
-const chadLines = [
-  'The drummer brought brushes. We’re expecting a clean sweep.',
-  'We found the pocket. Please leave it where you found it.',
-  'That turnaround took the scenic route.',
-  'If the bass walks off, assume it’s still keeping time.',
-  'That rest was doing a lot of work.',
-  'We tried taking five. Somebody counted us back in.',
-  'That chord had a lot to get off its chest.',
-  'The piano takes requests. It mostly requests more piano.',
-  'That flat was intentional. The rent is another story.',
-  'Our sheet music has a dress code. Everything’s in flats.',
-  'The band has a plan. It’s penciled in.',
-  'The one is around here somewhere.',
-  'The bass walked into a bar. Then three more.',
-  'There’s a whole meeting happening on beats two and four.',
-  'The ceiling is low. We make up for it with extensions.',
-  'We go easy on the cymbals. They have a lot to carry.',
-  'The last chord is still deciding how it feels.',
-  'We rehearsed the part where it sounds spontaneous.',
-  'The band gets paid by the chord. That explains the ninths.',
-  'This room takes its coffee with a little swing.'
-];
 
 function httpsLink(value) {
   try {
@@ -51,16 +30,8 @@ export function createJazzBroadcast({ announcer, settings, enabled }) {
     sponsorLink.hidden = false;
   }
   let bulletin = null, refreshing = null, nextNewsPoll = 0, lastReadScript = '', nextSpot = 15 * minute;
-  let nextLine = 2 * minute, unspoken = [], lastLine;
-
-  function chadLine() {
-    if (!unspoken.length) unspoken = [...chadLines];
-    const choices = unspoken.filter(line => line !== lastLine);
-    const line = choices[Math.floor(Math.random() * choices.length)];
-    unspoken.splice(unspoken.indexOf(line), 1);
-    lastLine = line;
-    return line;
-  }
+  let nextLine = 2 * minute;
+  const chadLine = createChadLines();
 
   function recentNews() {
     return bulletin && Date.now() - Date.parse(bulletin.publishedAt) < maxNewsAge ? bulletin : null;

@@ -23,15 +23,15 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const withoutImports = source => source.replace(/^import\s[\s\S]*?;\r?\n/gm, '');
 const stationSource = withoutImports(await readFile(new URL('../jazz-stations.mjs', import.meta.url), 'utf8'))
-  .replace('export function createJazzStations', 'function createJazzStations');
+  .replaceAll(/^export /gm, '');
 const playerSource = withoutImports(await readFile(new URL('../jazz-player.mjs', import.meta.url), 'utf8'))
   .replaceAll('import.meta.url', JSON.stringify(new URL('../jazz-player.mjs', import.meta.url).href))
   .replace('void (async () => {', 'globalThis.ready = (async () => {');
 
-test('Balanced keeps the original seeded mixes and older share codes unchanged', async () => {
+test('Balanced keeps the original seeded mixes for an existing arrangement and reads older share codes', async () => {
   const rows = [];
   for (let seed = 0; seed < 64; seed++) for (const style of Object.keys(DJ_STYLES)) {
-    const current = { style, tempo: 112, beatsPerBar: 4, keyRoot: 'auto', phraseBars: 'genre' };
+    const current = { style, tempo: 112, beatsPerBar: 4, bassSolos: true, keyRoot: 'auto', phraseBars: 'genre' };
     const options = { keepDrums: !!(seed & 1), varyKey: !!(seed & 2), varyMeter: !!(seed & 4) };
     const original = settings.djShuffleSettings(current, seed, options);
     assert.deepEqual(settings.djShuffleSettings({ ...current, mood: 'balanced' }, seed, options), original);
@@ -41,8 +41,13 @@ test('Balanced keeps the original seeded mixes and older share codes unchanged',
   assert.equal(createHash('sha256').update(JSON.stringify(rows)).digest('hex'),
     '8f2dc42dd7318ad2d984c44b900c146cdaaaaa66eb34f34be9636f237e0f9d32');
   const current = { ...JAZZ_DEFAULT_SETTINGS, ...playback };
+  assert.equal(current.bassSolos, false);
   const link = makeJazzSettingsLink(address, current, 'band');
   assert.equal(makeJazzSettingsLink(address, { ...current, mood: 'sleepy' }, 'band'), link);
+  const legacy = makeJazzSettingsLink(address, { ...current, bassSolos: true }, 'band');
+  assert.equal(new URL(legacy).search.startsWith('?J1'), true);
+  assert.equal(readJazzSettingsLink(legacy).bassSolos, true);
+  assert.equal(readJazzSettingsLink(link).bassSolos, false);
   assert.equal((await readJazzStationLink(await makeJazzStationLink(address, current, 73, [], 'Existing station'))).settings.tempo, 112);
   assert.deepEqual(readJazzSettingsLink(link), readJazzSettingsLink(makeJazzSettingsLink(address, { ...current, mood: 'uppy' }, 'band')));
 });
@@ -142,9 +147,10 @@ async function fixture(t, { stored = {}, entries = [], url = address } = {}) {
     djMakeBank: () => ({ rate: 240, piano: [], bass: [], drums: {} }), loadJazzRecordings: async () => ({}),
     createListenerCounter: () => ({ start: noop, stop: noop }), createJazzBandUI: () => ({ paint: noop }),
     createJazzVoiceSettings: () => ({ volume: 70 }), createJazzAnnouncer: () => ({ holds: () => false, cancel: noop, say: noop }),
-    createJazzBroadcast: () => ({ speaking: noop, tick: noop, reset: noop }), createJazzSheetMusic: () => ({ state: noop, receive: noop, reset: noop }),
+    createJazzBroadcast: () => ({ speaking: noop, tick: noop, reset: noop }),
+    createJazzAudioPath: async (context, processorOptions) => new AudioWorkletNode(context, 'doodle-jazz-live', { processorOptions }),
     makeJazzScatBank: () => [], readLegacyProgressions: () => [], loadLearnedProgressions: async () => [],
-    loadBeatmapProjects: () => ({}), showPassages: async () => {}, requestAnimationFrame: noop,
+    loadBeatmapProjects: () => ({}), showEarlierRecordings: noop, requestAnimationFrame: noop,
     setTimeout, clearTimeout, URL, Float32Array, console
   });
   vm.runInContext(stationSource, context);

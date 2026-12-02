@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { normalizeStationName, readJazzStationLink, stationCode } from './jazz-station-link.mjs?v=8';
+import { normalizeStationName, readJazzStationLink, stationCode } from './jazz-station-link.mjs?v=9';
 
 const storageKey = 'doodle-jazz-stations-v1';
+const lastStationKey = 'doodle-jazz-active-station';
+
+function stationURL(code) {
+  const url = new URL(location.pathname, location.href);
+  url.search = code;
+  return url.href;
+}
 
 function readStations() {
   try {
@@ -12,7 +19,7 @@ function readStations() {
   return [];
 }
 
-export function createJazzStations({ buildLink, openStation }) {
+export function createJazzStations({ buildLink, openStation, onChange = () => {} }) {
   const form = document.getElementById('station-save');
   const nameField = document.getElementById('station-name');
   const save = document.getElementById('station-save-button');
@@ -21,12 +28,6 @@ export function createJazzStations({ buildLink, openStation }) {
   const open = document.getElementById('station-open');
   const status = document.getElementById('station-status');
   let openRequest = 0;
-
-  function stationURL(code) {
-    const url = new URL(location.pathname, location.href);
-    url.search = code;
-    return url.href;
-  }
 
   function updateLink() {
     if (stationCode.test(choices.value)) open.href = stationURL(choices.value);
@@ -56,7 +57,7 @@ export function createJazzStations({ buildLink, openStation }) {
       if (request === openRequest) status.textContent = 'This saved station could not be opened.';
     }
   });
-  window.addEventListener('storage', event => { if (event.key === storageKey) render(); });
+  window.addEventListener('storage', event => { if (event.key === storageKey) { render(); onChange(); } });
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (save.disabled) return;
@@ -78,6 +79,7 @@ export function createJazzStations({ buildLink, openStation }) {
       }
       localStorage.setItem(storageKey, JSON.stringify([...latest, { name, code }]));
       render(code);
+      onChange();
       status.textContent = 'Saved “' + name + '” in this browser.';
       form.reset();
     } catch (error) {
@@ -86,11 +88,19 @@ export function createJazzStations({ buildLink, openStation }) {
   });
   render();
   return {
-    async next(currentName, { accepts = () => true } = {}) {
+    hasAlternate: name => readStations().some(entry => entry.name !== name),
+    remember(name) {
+      const code = readStations().find(entry => entry.name === name)?.code;
+      if (code) try { localStorage.setItem(lastStationKey, code); } catch {}
+    },
+    async next(currentName, { accepts = () => true, direction = 1, skipCurrent = false } = {}) {
       const stations = readStations();
       const current = stations.findIndex(entry => entry.name === currentName);
+      const origin = current < 0 && direction < 0 ? 0 : current;
       for (let i = 1; i <= stations.length; i++) {
-        const entry = stations[(current + i) % stations.length];
+        const index = (origin + i * direction + stations.length) % stations.length;
+        if (skipCurrent && index === current) continue;
+        const entry = stations[index];
         try {
           const station = await readJazzStationLink(stationURL(entry.code));
           if (station && accepts(station)) return station;
@@ -99,4 +109,12 @@ export function createJazzStations({ buildLink, openStation }) {
       return null;
     }
   };
+}
+
+export async function loadLastJazzStation() {
+  try {
+    const code = localStorage.getItem(lastStationKey);
+    if (readStations().some(entry => entry.code === code)) return await readJazzStationLink(stationURL(code));
+  } catch {}
+  return null;
 }

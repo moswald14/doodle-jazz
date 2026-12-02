@@ -14,7 +14,7 @@ export const JAZZ_PART_GENRES = Object.freeze({
 export const JAZZ_ARRANGEMENT_DEFAULTS = Object.freeze({
   beatsPerBar: 4, phraseBars: 'genre', pianoStyle: 'genre', bassStyle: 'genre', beatPattern: 'genre',
   beatOnly: false, keyRoot: 'auto', favorLikes: true, singer: false, sax: false,
-  pianoSolos: true, bassSolos: true, drumFills: true
+  pianoSolos: true, bassSolos: false, drumFills: true
 });
 export const JAZZ_DEFAULT_SETTINGS = Object.freeze({ style: 'swing', tempo: 112, swing: 64, room: 35, piano: 82, bass: 90, drums: 68, ...JAZZ_ARRANGEMENT_DEFAULTS });
 export const validJazzRequestId = value => typeof value === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value);

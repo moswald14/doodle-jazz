@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { DJ_NOTES, djValidateFavoriteProgressions } from './jazz-core.mjs?v=13';
+import { DJ_NOTES, djValidateFavoriteProgressions } from './jazz-core.mjs?v=18';
 import { validateJazzProgression, validateJazzResult } from './jazz-name-contract.mjs?v=4';
-import { createSavedJazzScore } from './jazz-sheet-music.mjs?v=5';
-import { JAZZ_SCORE_FORMAT } from './jazz-score-clip.mjs';
 
-const MAX_LIBRARY_BYTES = 64 * 1024 * 1024;
-const MAX_PASSAGES = 24;
 const MEMORY = 'band-memory';
 const LEGACY_MEMORY = 'jazz-liked-progressions';
 const $ = id => document.getElementById(id);
@@ -101,141 +97,65 @@ export function download(data, name) {
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-export function encodeJazzWave(samples, sampleRate) {
-  const header = new ArrayBuffer(44);
-  const view = new DataView(header);
-  for (const [offset, text] of [[0, 'RIFF'], [8, 'WAVEfmt '], [36, 'data']]) {
-    for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
-  }
-  view.setUint32(4, samples.byteLength + 36, true);
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 2, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 4, true);
-  view.setUint16(32, 4, true);
-  view.setUint16(34, 16, true);
-  view.setUint32(40, samples.byteLength, true);
-  return new Blob([header, samples], { type: 'audio/wav' });
+export function rememberLikedProgression(progression) {
+  const [candidate] = djValidateFavoriteProgressions([progression]);
+  return useLibrary('readwrite', (memory, done) => updateProgressions(memory, candidate, done), [MEMORY]);
 }
 
-export function chordReceipt(chords, sampleRate, date = new Date()) {
-  return {
-    format: 'doodle-jazz-browser-receipt-v1',
-    createdAt: date.toISOString(),
-    chords: chords.map(({ chord, root, quality, style, key, frame }) => ({
-      chord, root, quality, style, key, seconds: (frame - chords[0].frame) / sampleRate
-    }))
-  };
-}
-
-export async function savePassage(receipt, audio, candidate, score) {
-  const id = crypto.randomUUID();
-  const progression = candidate && receipt.groove ? { ...candidate, grooveId: id } : candidate;
-  const scoreBytes = score ? new Blob([JSON.stringify(score)]).size : 0;
-  const entry = { id, receipt, audio, progression, ...(score ? { score, scoreBytes } : {}) };
-  return useLibrary('readwrite', (store, done, fail, transaction) => {
-    const request = store.getAll();
-    request.onsuccess = () => {
-      if (request.result.length >= MAX_PASSAGES ||
-          request.result.reduce((bytes, old) => bytes + old.audio.size + (old.scoreBytes || 0), audio.size + scoreBytes) > MAX_LIBRARY_BYTES) {
-        fail(new Error('Your shelf is full. Download or remove a saved passage to make room.'));
-        return;
-      }
-      store.add(entry);
-      updateProgressions(transaction.objectStore(MEMORY), progression, progressions => done({ entry, progressions }));
-    };
-  }, ['passages', MEMORY]);
-}
-
-export function loadSavedGroove(id) {
-  return useLibrary('readonly', (store, done) => {
-    const request = store.get(id);
-    request.onsuccess = () => done(request.result?.receipt.groove);
-  });
-}
-
-let renderVersion = 0;
-
-export async function showPassages(playGroove) {
-  const version = ++renderVersion;
-  const status = $('library-status');
-  try {
-    const entries = await useLibrary('readonly', (store, done) => {
-      const request = store.getAll();
-      request.onsuccess = () => done(request.result);
-    });
-    if (version !== renderVersion) return;
-    const shelf = $('saved-chords');
-    const existing = new Map(Array.from(shelf.children, card => [card.dataset.passageId, card]));
-    const ids = new Set(entries.map(entry => entry.id));
-    for (const [id, card] of existing) {
-      if (ids.has(id)) continue;
-      URL.revokeObjectURL(card.querySelector('audio').src);
-      card.remove();
-    }
-    status.textContent = entries.length ? '' : 'Your saved passages will appear here.';
-    entries.sort((a, b) => b.receipt.createdAt.localeCompare(a.receipt.createdAt));
-    for (const [position, entry] of entries.entries()) {
-      let card = existing.get(entry.id);
-      if (!card) {
-        card = document.createElement('article');
-        card.dataset.passageId = entry.id;
-        card.className = 'saved-passage';
-        const title = document.createElement('p');
-        title.textContent = entry.receipt.chords.map(({ chord }) => chord).join(' · ');
-        const audio = document.createElement('audio');
-        audio.controls = true;
-        audio.preload = 'none';
-        audio.setAttribute('aria-label', 'Replay ' + title.textContent);
-        audio.src = URL.createObjectURL(entry.audio);
-        const actions = document.createElement('div');
-        actions.className = 'jazz-tool-actions';
-        if (entry.receipt.groove) {
-          const groove = document.createElement('h3');
-          groove.textContent = entry.receipt.groove.project.name;
-          card.append(groove);
-        }
-        card.append(title, audio, actions);
-        if (entry.score?.format === JAZZ_SCORE_FORMAT && entry.score.measures?.length) {
-          card.append(createSavedJazzScore(entry.score, audio));
-        }
-        shelf.insertBefore(card, shelf.children[position] || null);
-      }
-      // Signing a receipt updates the actions without interrupting any replay.
-      const actions = card.querySelector('.jazz-tool-actions');
-      actions.replaceChildren();
-      function button(text, action) {
-        const control = document.createElement('button');
-        control.type = 'button';
-        control.textContent = text;
-        control.addEventListener('click', action);
-        actions.append(control);
-        return control;
-      }
-      button('Download audio', () => download(entry.audio, 'doodle-jazz-' + entry.id + '.wav'));
-      if (entry.receipt.groove) {
-        const play = button('Play with band', async () => {
-          play.disabled = true;
-          try { await playGroove(entry); }
-          catch (error) { status.textContent = error.message; }
-          finally { play.disabled = false; }
-        });
-        button('Download beatMAP', () => download(new Blob([JSON.stringify(entry.receipt.groove.project, null, 2)],
-          { type: 'application/json' }), 'doodle-jazz-' + entry.id + '.beatmap.json'));
-      }
-      const remove = button('Remove', async () => {
-        remove.disabled = true;
-        try {
-          await useLibrary('readwrite', store => store.delete(entry.id));
-          await showPassages(playGroove);
-        } catch {
-          remove.disabled = false;
-          status.textContent = 'This passage could not be removed.';
-        }
+export function showEarlierRecordings(playGroove) {
+  const drawer = $('earlier-recordings'), list = $('earlier-recording-list');
+  let revision = 0;
+  drawer.addEventListener('toggle', async () => {
+    const version = ++revision;
+    list.replaceChildren();
+    if (!drawer.open) return;
+    try {
+      const entries = await useLibrary('readonly', (store, done) => {
+        const rows = [], request = store.openCursor();
+        request.onsuccess = () => {
+          const cursor = request.result;
+          if (!cursor || version !== revision) { done(rows); return; }
+          const { id, receipt, audio } = cursor.value;
+          if (audio instanceof Blob) rows.push({ id, created: receipt?.createdAt || '', name: receipt?.groove?.project?.name,
+            hasDrums: Boolean(receipt?.groove) });
+          cursor.continue();
+        };
       });
+      if (version !== revision) return;
+      const read = id => useLibrary('readonly', (store, done) => {
+        const request = store.get(id);
+        request.onsuccess = () => done(request.result);
+      });
+      for (const entry of entries.sort((a, b) => b.created.localeCompare(a.created))) {
+        const row = document.createElement('li');
+        const date = new Date(entry.created);
+        row.textContent = entry.name || (Number.isFinite(+date) ? date.toLocaleDateString() : 'Recording');
+        const button = (text, action) => {
+          const control = document.createElement('button');
+          control.type = 'button';
+          control.textContent = text;
+          control.addEventListener('click', async () => {
+            control.disabled = true;
+            try {
+              const record = await read(entry.id);
+              if (!record) throw new Error('This recording could not be found.');
+              await action(record);
+            } catch (error) { $('earlier-recording-status').textContent = error.message; }
+            finally { control.disabled = false; }
+          });
+          row.append(control);
+        };
+        button('Download audio', record => download(record.audio, 'doodle-jazz-' + entry.id + '.wav'));
+        if (entry.hasDrums) {
+          button('Play with band', playGroove);
+          button('Download beatMAP', record => download(new Blob([JSON.stringify(record.receipt.groove.project, null, 2)],
+            { type: 'application/json' }), 'doodle-jazz-' + entry.id + '.beatmap.json'));
+        }
+        list.append(row);
+      }
+      $('earlier-recording-status').textContent = list.children.length ? '' : 'No earlier recordings in this browser.';
+    } catch {
+      if (version === revision) $('earlier-recording-status').textContent = 'Earlier recordings could not be opened.';
     }
-  } catch {
-    if (version === renderVersion) status.textContent = 'The saved shelf is unavailable in this browser.';
-  }
+  });
 }

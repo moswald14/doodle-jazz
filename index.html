@@ -11,9 +11,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231a3d34'/%3E%3Cpath d='M16 41C2 15 52 6 49 30S8 55 19 25 59 31 40 47 20 20 40 19' fill='none' stroke='%23e4b75f' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./jazz-theme.css">
 <link rel="stylesheet" href="./jazz.css?v=6">
-<link rel="stylesheet" href="./jazz-controls.css?v=13">
-<link rel="stylesheet" href="./jazz-stage.css?v=5">
-<link rel="stylesheet" href="./jazz-notation.css?v=6">
+<link rel="stylesheet" href="./jazz-controls.css?v=14">
+<link rel="stylesheet" href="./jazz-stage.css?v=6">
 </head>
 <body>
 <header class="masthead">
@@ -43,16 +42,9 @@
             <span>I dig this!</span>
           </button>
           <button type="button" class="quiet-button" id="stop" aria-label="Stop jazz"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx=".8"/></svg>Stop</button>
-          <button type="button" class="quiet-button" id="new-set" title="Start a fresh improvisation after this phrase"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M12.9 5A5.4 5.4 0 102 10M13 1.8v3.6H9.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>New set</button>
+          <button type="button" class="quiet-button" id="previous-station" disabled>Previous</button>
+          <button type="button" class="quiet-button" id="next-station">Next</button>
         </div>
-        <button type="button" class="icon-button" id="mute" aria-label="Mute jazz" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 7h3l4-4v14l-4-4H3ZM13 7c2 1.5 2 4.5 0 6m3-9c4 3 4 9 0 12" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></button>
-      </div>
-    </div>
-    <div class="live-score">
-      <div class="score-current"><span class="score-label">Current chord</span><span id="chord" class="chord">—</span></div>
-      <div class="score-history">
-        <div class="score-heading"><span class="score-label" id="score-label">Recent chords</span><span class="phrase-cue" id="phrase-cue" hidden></span></div>
-        <ol id="chord-trail" class="chord-trail" aria-labelledby="score-label" role="list"></ol>
       </div>
     </div>
     <div class="session"><div class="session-left"><span class="beat-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="position">THE ROOM IS YOURS</span></div><div class="session-right"><time id="elapsed" aria-label="Playback time">00:00</time><meter id="signal" min="0" max="1" value="0" aria-label="Audio output level"></meter></div></div>
@@ -61,6 +53,12 @@
   <section id="jazz-controls" aria-labelledby="jazz-controls-title">
     <div class="jazz-control-heading">
       <h2 id="jazz-controls-title">Controls</h2>
+      <div class="jazz-output" aria-label="Output volume">
+        <button type="button" id="mute" aria-label="Mute jazz" aria-pressed="false">Mute</button>
+        <label for="volume">Volume</label>
+        <input id="volume" type="range" min="0" max="110" value="45">
+        <output id="volume-value" for="volume">45%</output>
+      </div>
       <section class="jazz-stations" aria-label="Stations">
         <form id="station-save" class="jazz-station-row">
           <input id="station-name" type="text" maxlength="48" autocomplete="off" aria-label="Station name" placeholder="Current mix title">
@@ -129,7 +127,7 @@
             <input id="bass" type="range" min="0" max="100" value="90" aria-label="Bass level">
             <output id="bass-value" for="bass">90%</output>
           </div>
-          <label class="band-toggle"><input type="checkbox" id="bass-solos" checked aria-label="Bass solos"> Solo</label>
+          <label class="band-toggle"><input type="checkbox" id="bass-solos" aria-label="Bass solos"> Solo</label>
         </div>
         <div class="jazz-instrument">
           <div class="mix-head">
@@ -141,13 +139,13 @@
             <input id="drums" type="range" min="0" max="100" value="68" aria-label="Drum level">
             <output id="drums-value" for="drums">68%</output>
           </div>
-          <label class="band-toggle" title="Add short fills to the band drums"><input type="checkbox" id="drum-fills" checked> Drum fills</label>
+          <label class="band-toggle" title="Let the drummer take a turn in the solo rotation"><input type="checkbox" id="drum-solos" checked> Drum solos</label>
         </div>
       </div>
       <div class="jazz-guest-players" role="group" aria-label="Guest players">
         <label class="band-toggle"><input type="checkbox" id="tenor-sax" checked> Tenor sax</label>
         <label class="band-toggle"><input type="checkbox" id="scat-singer"> Scat singer</label>
-        <button type="button" id="sax-solo" disabled title="Bring in the sax at the next phrase">Cue sax solo</button>
+        <button type="button" id="sax-solo" disabled title="Give the sax the next available solo">Cue sax solo</button>
       </div>
     </section>
     <div class="jazz-quick-controls">
@@ -168,21 +166,10 @@
           </div>
         </div>
       </section>
-      <section class="jazz-control-card" aria-labelledby="jazz-volume-label">
-        <h3 id="jazz-volume-label">Volume &amp; room</h3>
-        <div class="jazz-slider-grid">
-          <div class="jazz-slider">
-            <div class="mix-head">
-              <label for="volume">Master volume</label><output id="volume-value" for="volume">45%</output>
-            </div>
-            <input id="volume" type="range" min="0" max="110" value="45">
-          </div>
-          <div class="jazz-slider">
-            <div class="mix-head">
-              <label for="room">Room reverb</label><output id="room-value" for="room">35%</output>
-            </div>
-            <input id="room" type="range" min="0" max="100" value="35">
-          </div>
+      <section class="jazz-control-card jazz-room-control" aria-label="Room">
+        <div class="jazz-slider">
+          <div class="mix-head"><label for="room">Room reverb</label><output id="room-value" for="room">35%</output></div>
+          <input id="room" type="range" min="0" max="100" value="35">
         </div>
       </section>
     </div>
@@ -253,55 +240,23 @@
       <p id="voice-status" role="status"></p>
     </div>
   </section>
-  <details id="sheet-music" class="notation-panel">
-    <summary>Live sheet music</summary>
-    <div class="notation-actions">
-      <div class="notation-views" role="group" aria-label="Score view">
-        <button type="button" data-notation-view="sheet" aria-pressed="true" aria-controls="notation-strip">Sheet music</button>
-        <button type="button" data-notation-view="tab" aria-pressed="false" aria-controls="notation-strip">Tablature</button>
-      </div>
-      <button type="button" id="notation-follow" data-notation-follow aria-pressed="true">Follow live</button>
-      <button type="button" id="notation-print" data-notation-print disabled>Print score + tabs</button>
-      <button type="button" id="notation-print-tabs" data-notation-print="tabs" disabled>Print tabs</button>
-    </div>
-    <p id="notation-status" data-notation-status role="status">Play jazz to see the score.</p>
-    <div id="notation-strip" class="notation-strip" role="region" aria-label="Four recent measures" tabindex="0" hidden></div>
+  <details id="earlier-recordings" class="earlier-recordings">
+    <summary>Earlier recordings</summary>
+    <p id="earlier-recording-status" role="status"></p>
+    <ul id="earlier-recording-list"></ul>
   </details>
-  <template id="saved-score-template">
-    <details class="notation-panel saved-score">
-      <summary>Sheet music &amp; tabs</summary>
-      <div class="notation-actions">
-        <div class="notation-views" role="group" aria-label="Saved score view">
-          <button type="button" data-notation-view="sheet" aria-pressed="true">Sheet music</button>
-          <button type="button" data-notation-view="tab" aria-pressed="false">Tablature</button>
-        </div>
-        <button type="button" data-notation-follow aria-pressed="true">Follow recording</button>
-        <button type="button" data-notation-print disabled>Print score + tabs</button>
-        <button type="button" data-notation-print="tabs" disabled>Print tabs</button>
-      </div>
-      <p data-notation-status role="status">Preparing the score…</p>
-      <div class="notation-strip" role="region" aria-label="Recorded measures" tabindex="0" hidden></div>
-    </details>
-  </template>
-  <section id="chord-library" class="groove-shelf" aria-label="Saved grooves" hidden>
-    <details>
-      <summary>Saved grooves</summary>
-      <p id="library-status" role="status"></p>
-      <div id="saved-chords"></div>
-    </details>
-  </section>
 </main>
 <footer>
   <p>MADE FOR THE DOODLEVERSE.<br>Sound made here, on your device. <a href="https://github.com/moswald14/doodle-jazz">Source code</a> · <a href="https://github.com/moswald14/doodle-jazz/tree/main/sounds">Sound credits</a></p>
   <details><summary>Keeping the room open ↗</summary>
     <p>Press Play once, then switch windows or minimize the browser. Keep this page open and your computer awake. Closing it or putting the computer to sleep stops the music. If the browser interrupts playback, press Resume jazz.</p>
     <p>The trio writes and plays new phrases as it goes, using recordings of grand piano, upright bass, and an acoustic jazz kit. Your sound settings stay in this browser.</p>
-    <p>Keyboard: Space to play or pause. M to mute. N for a new set. Use Chrome or Edge on a computer for background listening.</p>
+    <p>Keyboard: Space to play or pause. M to mute. N for the next set. Use Chrome or Edge on a computer for background listening.</p>
   </details>
   <details><summary>Listener counts</summary>
     <p>Doodle Jazz uses a new random ID each Eastern day to count one playback start per browser. The count begins when the music is playing with the volume on.</p>
   </details>
 </footer>
-<script type="module" src="./jazz-player.mjs?v=29"></script>
+<script type="module" src="./jazz-player.mjs?v=30"></script>
 </body>
 </html>
