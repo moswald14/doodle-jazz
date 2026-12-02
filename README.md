@@ -39,3 +39,8 @@ For development, serve this folder with an HTTP server at localhost. The AudioWo
 The [private listener dashboard](https://supabase.com/dashboard/project/qjyejfoxoumnhqhnfrqr/explorer/notebook/da2874ff-2837-49b9-a23d-030f4d81dfb1) reports daily distinct browsers after playback begins with sound on. The listener counter runs on the public site, uses a random ID that resets daily at midnight Eastern time, and honors browser privacy signals. Counts are available from installation onward. The database setup is in [listener-analytics.sql](listener-analytics.sql).
 
 The music engine and design come from [Doodlekeeper 0.16b](https://github.com/moswald14/doodletick/tree/0.16b/keeper). Doodle Jazz source is licensed under GPL-3.0-only. The [VDO.Ninja SDK license](./vdoninja-sdk-license.txt) covers the vendored casting SDK.
+
+
+## Windows app
+
+[Download Doodle Jazz Desktop for Windows x64](https://github.com/moswald14/doodle-jazz/releases/latest). The portable app runs offline. In version 2.0.4 or later, use **Updates → Check for Windows app update…** to install newer Windows versions from inside the app.

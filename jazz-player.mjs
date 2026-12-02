@@ -22,6 +22,7 @@ import { loadBeatmapProjects } from './beatmap/live-project.mjs';
 
 void (async () => {
   const $ = id => document.getElementById(id), storageKey = 'doodle-jazz-browser-v1';
+  $('desktop-download').hidden = typeof window.doodleJazzDesktopVoice !== 'function' || Boolean(window.doodleJazzDesktopUpdates);
   const parts = ['piano', 'bass', 'drums'];
   const guestPlayers = [['tenor-sax', 'sax'], ['scat-singer', 'singer']];
   const leadSwitches = [['piano-solos', 'pianoSolos'], ['bass-solos', 'bassSolos'], ['drum-solos', 'drumFills'], ...guestPlayers];
