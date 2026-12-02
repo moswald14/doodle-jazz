@@ -78,8 +78,10 @@ def package(args):
                "by Versilian Studios and Karoryfer Samples (CC0). Full recording credits and sources:\n"
                "https://github.com/moswald14/doodle-jazz/tree/main/sounds")
     chapter_text = "\n".join(f"{timecode(c['start'])}  {c['title']}" for c in chapters)
-    copy = (f"{args.intro}\n\nGet Doodle Jazz for Windows x64: {download}\n"
-            f"All GitHub releases and source downloads: {release}\nPlay the starting station in your browser: {edition['stationUrl']}\n\n"
+    copy = (f"{args.intro}\n\nTo download Doodle Jazz, open GitHub and search for moswald14/doodle-jazz. "
+            "Choose Releases, then Doodle-Jazz-Desktop-win-x64.exe for Windows or Source code for the project files.\n\n"
+            f"Windows x64 download\n{download}\n\nGitHub releases and source code\n{release}\n\n"
+            f"Play the starting station\n{edition['stationUrl']}\n\n"
             f"Three hours of {mood.lower()} instrumental DoodleJazz. The band starts from the linked station and "
             "shuffles its arrangement every five minutes. Piano, upright bass and drums play together throughout.\n\n"
             f"{chapter_text}\n\nPerformed by the Doodle Jazz generative music engine. Original AI-assisted cover art.\n{credits}\n")
