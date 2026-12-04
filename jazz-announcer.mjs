@@ -28,7 +28,7 @@ function speechParts(text) {
   return parts;
 }
 
-export function createJazzVoiceSettings() {
+export function createJazzVoiceSettings(browserVoice = null) {
   const key = 'doodle-jazz-announcer-v1';
   const $ = id => document.getElementById(id);
   const voice = $('announce-voice'), volume = $('announce-volume'), signoff = $('announce-signoff');
@@ -44,12 +44,15 @@ export function createJazzVoiceSettings() {
     oneLiners: stored?.oneLiners !== false
   };
   const speech = window.speechSynthesis;
-  const local = offlineVoice();
-  const voiceName = window.doodleJazzAndroid ? 'Android voice' : 'Piper Joe';
+  const bridge = offlineVoice();
+  const local = bridge ?? browserVoice;
+  const localLabel = bridge
+    ? (window.doodleJazzAndroid ? 'Android voice (offline)' : 'Piper Joe (offline)')
+    : 'Piper Joe';
   function populate() {
     const options = localEnglishVoices(speech);
     const fallback = new Option('Device default', local ? deviceDefault : '');
-    const choices = local ? [new Option(voiceName + ' (offline)', ''), fallback] : [fallback];
+    const choices = local ? [new Option(localLabel, ''), fallback] : [fallback];
     voice.replaceChildren(...choices, ...options.map(item => new Option(item.name, item.voiceURI)));
     voice.value = local && settings.voice === deviceDefault || options.some(item => item.voiceURI === settings.voice) ? settings.voice : '';
   }
@@ -77,12 +80,24 @@ export function createJazzVoiceSettings() {
   return settings;
 }
 
-export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => '', signoff = () => '', onStatus, onResumeFailure, fadeOut = () => {}, fadeIn = () => {} }) {
+export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => '', signoff = () => '',
+  onStatus, onResumeFailure, fadeOut = () => {}, fadeIn = () => {}, browserVoice = null }) {
   const speech = window.speechSynthesis;
-  const local = offlineVoice();
+  const local = offlineVoice() ?? browserVoice;
+  const inBrowser = Boolean(browserVoice && local === browserVoice);
   const voiceName = window.doodleJazzAndroid ? 'Android voice' : 'Piper Joe';
-  let active = null;
+  let active = null, voiceContext;
   speech?.getVoices();
+
+  function unlock() {
+    if (!inBrowser || selectedVoice()) return;
+    const Context = window.AudioContext || window.webkitAudioContext;
+    try {
+      // This output stays available while the band's separate clock is paused.
+      voiceContext ??= new Context({ latencyHint: 'playback' });
+      if (voiceContext.state !== 'running') void voiceContext.resume().catch(() => {});
+    } catch { /* A device voice can still be used if this output is unavailable. */ }
+  }
 
   function clearPlayback(job, cancelSpeech) {
     clearTimeout(job.timeout);
@@ -93,6 +108,12 @@ export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => 
       job.audio.pause();
       job.audio.removeAttribute('src');
       URL.revokeObjectURL(job.url);
+    }
+    if (job.source) {
+      job.source.onended = null;
+      try { job.source.stop(); } catch { /* Playback may not have started. */ }
+      job.source.disconnect();
+      job.outputGain.disconnect();
     }
     if (cancelSpeech && job.utterance) speech?.cancel();
   }
@@ -161,9 +182,16 @@ export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => 
   }
 
   async function playOfflineVoice(job, text, caption, preview) {
-    let wav;
-    try { wav = await local(text, job.abort.signal); }
-    catch {
+    let rendered, buffer;
+    try {
+      rendered = await local(text, job.abort.signal);
+      if (active !== job || job.finishing) return;
+      if (inBrowser) {
+        if (voiceContext?.state !== 'running') throw new Error('Voice playback is unavailable.');
+        buffer = voiceContext.createBuffer(1, rendered.samples.length, rendered.sampleRate);
+        buffer.copyToChannel(rendered.samples, 0);
+      }
+    } catch {
       if (active !== job || job.finishing) return;
       const message = voiceName + ' could not prepare this announcement.';
       if (!job.voice) { void finish(job, message); return; }
@@ -175,15 +203,28 @@ export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => 
     const gain = volume(preview);
     if (!gain) { void finish(job); return; }
     try {
-      job.url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
-      const audio = job.audio = new Audio(job.url);
-      audio.volume = Math.min(1, gain);
-      audio.onended = () => void finish(job, preview ? voiceName + ' played offline.' : '');
-      audio.onerror = () => void finish(job, voiceName + ' could not play.');
+      const ended = () => void finish(job, preview ? voiceName + (inBrowser ? ' played on this device.' : ' played offline.') : '');
+      if (buffer) {
+        const outputGain = voiceContext.createGain();
+        const source = voiceContext.createBufferSource();
+        source.buffer = buffer;
+        outputGain.gain.value = Math.min(1, gain);
+        job.source = source;
+        job.outputGain = outputGain;
+        source.connect(outputGain).connect(voiceContext.destination);
+        source.onended = ended;
+      } else {
+        job.url = URL.createObjectURL(new Blob([rendered], { type: 'audio/wav' }));
+        const audio = job.audio = new Audio(job.url);
+        audio.volume = Math.min(1, gain);
+        audio.onended = ended;
+        audio.onerror = () => void finish(job, voiceName + ' could not play.');
+      }
       await hold(job, caption || 'Chad · ' + voiceName);
       if (active !== job || job.finishing) return;
       job.timeout = setTimeout(() => void finish(job, 'The announcer timed out.'), 65000);
-      await audio.play();
+      if (job.source) job.source.start();
+      else await job.audio.play();
     } catch { void finish(job, voiceName + ' could not play.'); }
   }
 
@@ -209,6 +250,7 @@ export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => 
       gain: Math.min(1, gain), suspended: Promise.resolve(), holding: false };
     active = job;
     if (useLocal) {
+      unlock();
       job.abort = new AbortController();
       onStatus('Preparing ' + voiceName + '…', true);
       void playOfflineVoice(job, joined, caption, preview);
@@ -218,6 +260,7 @@ export function createJazzAnnouncer({ getContext, volume, selectedVoice = () => 
 
   return {
     say,
+    unlock,
     speaking: () => Boolean(active),
     holds: ctx => Boolean(ctx && active?.holding && active.context === ctx),
     cancel(resume = true) {

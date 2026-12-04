@@ -9,7 +9,7 @@ import { makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=1
 import { makeJazzStationLink, readJazzStationLink } from './jazz-station-link.mjs?v=10';
 import { createJazzStations, loadLastJazzStation } from './jazz-stations.mjs?v=13';
 import { createJazzBandUI } from './jazz-band-ui.mjs?v=15';
-import { createJazzAnnouncer, createJazzVoiceSettings } from './jazz-announcer.mjs?v=10';
+import { createJazzAnnouncer, createJazzVoiceSettings } from './jazz-announcer.mjs?v=11';
 import { createJazzBroadcast } from './jazz-broadcast.mjs?v=6';
 import { makeJazzScatBank } from './jazz-scat.mjs';
 import { createJazzAudioPath } from './jazz-audio-path.mjs?v=3';
@@ -91,7 +91,10 @@ void (async () => {
   let nextShuffleAt;
   const drumSourceKey = 'doodle-jazz-drum-source-v1';
   let drumSelection = { beatmap: null, beatmapRevision: 0 };
-  const voiceSettings = createJazzVoiceSettings();
+  const browserVoice = android || typeof window.doodleJazzDesktopVoice === 'function' ||
+    document.body.dataset.jazzHost === 'browser' ? null
+    : await import('./jazz-web-piper.mjs?v=1').then(({ createWebPiper }) => createWebPiper()).catch(() => null);
+  const voiceSettings = createJazzVoiceSettings(browserVoice);
   if (android) {
     voiceSettings.news = false;
     voiceSettings.spots = false;
@@ -101,6 +104,7 @@ void (async () => {
     volume: preview => (preview || prefs.voice) && !prefs.muted ? prefs.volume * voiceSettings.volume / 10000 : 0,
     selectedVoice: () => voiceSettings.voice,
     signoff: () => voiceSettings.signoff,
+    browserVoice,
     fadeOut: fadeBand,
     fadeIn: wakeBand,
     onStatus(message, speaking) {
@@ -443,6 +447,7 @@ void (async () => {
     if (busy || state === 'playing') return;
     busy = true;
     announcer.cancel(false);
+    if (prefs.voice && !prefs.muted && prefs.volume && voiceSettings.volume) announcer.unlock();
     const token = sessionToken;
     const freshSeed = djTimeSeed();
     try {
@@ -611,6 +616,7 @@ void (async () => {
   $('announce-preview').addEventListener('click', () => {
     announcer.say('You’re listening to Doodle Jazz.', { preview: true });
   });
+  $('announce-voice').addEventListener('change', () => { if (state === 'playing') announcer.unlock(); });
   $('announce-volume').addEventListener('input', () => {
     if (!voiceSettings.volume) announcer.cancel();
   });
