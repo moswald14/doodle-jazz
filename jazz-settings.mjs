@@ -3,6 +3,7 @@ import { DJ_GENRES as DJ_STYLES, genreMeter } from './jazz-genres.mjs?v=2';
 import { validateJazzArrangement } from './jazz-radio-contract.mjs?v=6';
 
 const styles = Object.freeze(Object.keys(DJ_STYLES));
+const openingStyles = styles.filter(style => style !== 'polka');
 export const JAZZ_OPENING_MIX_FIELDS = Object.freeze(['style', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']);
 export const JAZZ_PART_STYLE_FIELDS = Object.freeze(['pianoStyle', 'bassStyle', 'beatPattern']);
 export const JAZZ_SHUFFLE_FIELDS = Object.freeze([...JAZZ_OPENING_MIX_FIELDS, 'beatsPerBar', 'keyRoot', ...JAZZ_PART_STYLE_FIELDS]);
@@ -35,6 +36,10 @@ export function jazzShuffleMinutes(minutes, neverStop) {
 export function jazzInstrumentGenres(settings) {
   return JAZZ_PART_STYLE_FIELDS.map(field =>
     !settings[field] || settings[field] === 'genre' ? settings.style : settings[field]);
+}
+
+export function jazzMixUsesPolka(settings) {
+  return settings.style === 'polka' || jazzInstrumentGenres(settings).includes('polka');
 }
 
 export function jazzStageGenre(settings) {
@@ -136,14 +141,15 @@ function mixInstruments(style, previous, changeCount, random, keepDrums) {
   const playing = jazzInstrumentGenres({ ...previous, style });
   const candidates = lineups => lineups.map(parts => keepDrums ? [parts[0], parts[1], playing[2]] : parts)
     .map(parts => ({ parts, changes: parts.filter((genre, index) => genre !== playing[index]).length }))
-    .filter(({ changes }) => changes === 1 || changes === 2);
+    .filter(({ parts, changes }) => (changes === 1 || changes === 2) &&
+      parts.every((genre, index) => genre !== 'polka' || playing[index] === 'polka'));
   const nearby = candidates(trios[style]);
   // A handmade mix can be outside the band's usual palette. Find a curated
   // lineup that keeps one of its parts rather than replacing all three.
   const available = nearby.length ? nearby : candidates(allTrios);
   const preferred = available.filter(({ changes }) => changes === changeCount);
   const choices = preferred.length ? preferred : available;
-  const { parts } = choices[Math.floor(random() * choices.length)];
+  const parts = choices[Math.floor(random() * choices.length)]?.parts ?? playing;
   return Object.fromEntries(JAZZ_PART_STYLE_FIELDS.map((field, index) => {
     const genre = parts[index];
     if (genre === playing[index]) return [field, previous[field] ?? 'genre'];
@@ -188,7 +194,7 @@ export function djShuffleSettings(current, seed, { keepDrums = false, varyKey = 
   const previous = current && typeof current === 'object' && !Array.isArray(current) ? current : {};
   const random = seededRandom(seed >>> 0);
   const changeCount = random() < .5 ? 1 : 2;
-  const style = styles.includes(previous.style) ? previous.style : styles[Math.floor(random() * styles.length)];
+  const style = styles.includes(previous.style) ? previous.style : openingStyles[Math.floor(random() * openingStyles.length)];
   const preset = DJ_STYLES[style];
   const family = families[Math.floor(random() * families.length)];
   const gesture = random() * 2 - 1;

@@ -1,21 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const chunkFrames = 4096;
-const bufferSeconds = 8;
-const startSeconds = 2.5;
 
 class BufferedJazzOutput extends AudioWorkletProcessor {
-  constructor() {
+  constructor({ processorOptions: { bufferSeconds = 8, startSeconds = 2.5, refillSeconds = 4 } = {} } = {}) {
     super();
     this.capacity = Math.ceil(sampleRate * bufferSeconds / chunkFrames);
+    this.startFrames = Math.ceil(sampleRate * startSeconds);
+    this.refillFrames = Math.ceil(sampleRate * refillSeconds);
     this.queue = new Array(this.capacity);
     this.head = this.tail = this.count = this.queued = 0;
     this.offset = this.frame = this.eventIndex = 0;
     this.fadeFrames = Math.ceil(sampleRate * .012);
     this.fade = 0;
     this.buffering = true;
+    this.holdPlayback = false;
     this.underruns = 0;
     this.port.onmessage = ({ data }) => {
-      if (data.rendererPort) {
+      if (typeof data.holdPlayback === 'boolean') {
+        this.holdPlayback = data.holdPlayback;
+      } else if (data.rendererPort) {
         this.renderer = data.rendererPort;
         this.renderer.onmessage = ({ data: message }) => this.receive(message);
         this.status('filling');
@@ -45,7 +48,7 @@ class BufferedJazzOutput extends AudioWorkletProcessor {
       this.filled = true;
       this.status('full');
     }
-    if (this.buffering && this.queued >= sampleRate * (this.underruns ? 4 : startSeconds)) {
+    if (this.buffering && this.queued >= (this.underruns ? this.refillFrames : this.startFrames)) {
       this.buffering = false;
       this.fade = 0;
       this.status('ready');
@@ -53,7 +56,7 @@ class BufferedJazzOutput extends AudioWorkletProcessor {
   }
 
   process(_inputs, [[left, right] = []]) {
-    if (!right || this.buffering) return true;
+    if (!right || this.buffering || this.holdPlayback) return true;
     let written = 0;
     while (written < left.length && this.count) {
       const block = this.queue[this.head];

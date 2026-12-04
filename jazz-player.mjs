@@ -3,16 +3,16 @@ import { DJ_NOTES, DJ_STYLES, DJRandom, djClamp, djMakeBank } from './jazz-core.
 import { genreMeter } from './jazz-genres.mjs?v=2';
 import { loadJazzRecordings } from './jazz-acoustic.mjs?v=3';
 import { JAZZ_MAX_VOLUME, JAZZ_MOODS, JAZZ_OPENING_MIX_FIELDS, JAZZ_PART_STYLE_FIELDS, JAZZ_SHUFFLE_FIELDS, JAZZ_SHUFFLE_MODES,
-  djShuffleSettings, djTimeSeed, jazzCurrentMoodMix, jazzInstrumentGenres, jazzMood, jazzMoodStationFits,
-  jazzShuffleMinutes, jazzStageGenre, jazzStageTitle } from './jazz-settings.mjs?v=13';
+  djShuffleSettings, djTimeSeed, jazzCurrentMoodMix, jazzInstrumentGenres, jazzMixUsesPolka, jazzMood, jazzMoodStationFits,
+  jazzShuffleMinutes, jazzStageGenre, jazzStageTitle } from './jazz-settings.mjs?v=14';
 import { makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=11';
 import { makeJazzStationLink, readJazzStationLink } from './jazz-station-link.mjs?v=10';
 import { createJazzStations, loadLastJazzStation } from './jazz-stations.mjs?v=13';
 import { createJazzBandUI } from './jazz-band-ui.mjs?v=15';
-import { createJazzAnnouncer, createJazzVoiceSettings } from './jazz-announcer.mjs?v=11';
+import { createJazzAnnouncer, createJazzVoiceSettings } from './jazz-announcer.mjs?v=13';
 import { createJazzBroadcast } from './jazz-broadcast.mjs?v=6';
 import { makeJazzScatBank } from './jazz-scat.mjs';
-import { createJazzAudioPath } from './jazz-audio-path.mjs?v=3';
+import { createJazzAudioPath } from './jazz-audio-path.mjs?v=4';
 import { parseJazzDotVoice } from './jazz-dot-voices.mjs';
 import { JAZZ_DEFAULT_SETTINGS, validateJazzArrangement } from './jazz-radio-contract.mjs?v=7';
 import { loadLearnedProgressions, readLegacyProgressions, rememberLikedProgression, showEarlierRecordings } from './jazz-library.mjs?v=11';
@@ -34,6 +34,17 @@ void (async () => {
     voice: true, mood: 'balanced', shuffleMinutes: 0, shuffleMode: 'random', shuffleKey: false, shuffleMeter: false,
     trackMutes: { piano: false, bass: false, drums: false } };
   const prefs = { ...defaults, trackMutes: { ...defaults.trackMutes } };
+  const allowsAutomaticStation = station => !jazzMixUsesPolka(station.settings);
+  function automaticMix(settings) {
+    if (!jazzMixUsesPolka(settings)) return settings;
+    const mix = { ...settings };
+    if (mix.style === 'polka') {
+      if (mix.beatsPerBar === genreMeter(mix.style)) mix.beatsPerBar = genreMeter(defaults.style);
+      mix.style = defaults.style;
+    }
+    for (const field of JAZZ_PART_STYLE_FIELDS) if (mix[field] === 'polka') mix[field] = defaults[field];
+    return mix;
+  }
   let learnedProgressions = readLegacyProgressions();
   let favoriteProgressions = learnedProgressions;
   let likeTarget = null, likesPending = 0;
@@ -64,12 +75,15 @@ void (async () => {
     }
     if (sharedStation) favoriteProgressions = sharedStation.progressions;
   } catch { invalidSettingsLink = true; }
-  let activeStation = sharedStation ?? (sharedSource ? null : await loadLastJazzStation());
+  const lastStation = sharedStation || sharedSource ? null : await loadLastJazzStation();
+  let activeStation = sharedStation ?? (lastStation && allowsAutomaticStation(lastStation) ? lastStation : null);
   if (activeStation && !sharedStation) {
     Object.assign(prefs, validateJazzArrangement(activeStation.settings),
       Object.fromEntries(JAZZ_SHUFFLE_FIELDS.map(key => [key, activeStation.settings[key]])),
       { trackMutes: { ...activeStation.settings.trackMutes } });
     favoriteProgressions = activeStation.progressions;
+  } else if (!sharedStation && !sharedSource) {
+    Object.assign(prefs, automaticMix(prefs));
   }
   let openingSeed = djTimeSeed(), nextOpeningSeed = null;
   let nextMixedStation = true;
@@ -95,6 +109,7 @@ void (async () => {
     document.body.dataset.jazzHost === 'browser' ? null
     : await import('./jazz-web-piper.mjs?v=1').then(({ createWebPiper }) => createWebPiper()).catch(() => null);
   const voiceSettings = createJazzVoiceSettings(browserVoice);
+  const audioBuffer = android ? { bufferSeconds: 12, startSeconds: 4, refillSeconds: 6 } : undefined;
   if (android) {
     voiceSettings.news = false;
     voiceSettings.spots = false;
@@ -107,6 +122,10 @@ void (async () => {
     browserVoice,
     fadeOut: fadeBand,
     fadeIn: wakeBand,
+    // Hold the band clock across voice breaks without restarting Android's output stream.
+    setBandHold: android ? (ctx, holding) => {
+      if (ctx === context) node?.port.postMessage({ holdPlayback: holding });
+    } : null,
     onStatus(message, speaking) {
       $('voice-status').textContent = message;
       $('announce-preview').disabled = speaking;
@@ -484,7 +503,7 @@ void (async () => {
         bank: playbackBank(bank ?? djMakeBank(), recordings), ...drumSelection, config: {
           ...validateJazzArrangement(prefs), seed, style: prefs.style, tempo: prefs.tempo, swing: prefs.swing / 100, favoriteProgressions
         }
-      });
+      }, audioBuffer);
       if (token !== sessionToken) { created.port.close(); created.disconnect(); return; }
       node = created;
       node.port.onmessage = e => receive(e.data, token);
@@ -649,7 +668,7 @@ void (async () => {
     movingStation = true;
     paintNavigation();
     try {
-      const station = await stations.next(activeStation?.name, { direction, skipCurrent: true });
+      const station = await stations.next(activeStation?.name, { direction, skipCurrent: true, accepts: allowsAutomaticStation });
       if (token !== sessionToken || version !== navigationVersion) return;
       if (station) { openStation(station, false, true); return; }
       if (direction < 0) {
@@ -729,7 +748,7 @@ void (async () => {
   }
   function shuffleBand(timed = false) {
     previousSettings = musicalSettings();
-    const shuffled = djShuffleSettings(prefs, djTimeSeed(), {
+    const shuffled = djShuffleSettings(timed ? automaticMix(prefs) : prefs, djTimeSeed(), {
       keepDrums: getStation().beatmap, varyKey: prefs.shuffleKey, varyMeter: prefs.shuffleMeter, tonic: lastInfo?.tonic
     });
     applySettings(shuffled, shuffled.label, timed);
@@ -740,7 +759,9 @@ void (async () => {
     setShuffleDeadline(seconds);
     const mode = prefs.shuffleMode, mood = prefs.mood, deadline = nextShuffleAt, token = sessionToken;
     if (mode !== 'random' && (mode === 'stations' || nextMixedStation)) {
-      const station = await stations.next(activeStation?.name, { accepts: station => jazzMoodStationFits(station.settings, mood) });
+      const station = await stations.next(activeStation?.name, {
+        accepts: station => allowsAutomaticStation(station) && jazzMoodStationFits(station.settings, mood)
+      });
       if (token !== sessionToken || state !== 'playing' || pendingShuffle || deadline !== nextShuffleAt || mode !== prefs.shuffleMode || mood !== prefs.mood) return;
       if (station) {
         openStation(station, true);
@@ -748,7 +769,7 @@ void (async () => {
         return;
       }
       if (mode === 'stations') {
-        notice(mood === 'balanced' ? 'Save a station to use Auto-shuffle for saved stations.' :
+        notice(mood === 'balanced' ? 'No saved station is available for Auto-shuffle.' :
           'No saved station fits this mood. Save one at this mood’s tempo, choose Balanced, or shuffle random mixes.');
         return;
       }

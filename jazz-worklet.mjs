@@ -7,8 +7,12 @@ class DoodleJazzProcessor extends AudioWorkletProcessor {
     this.renderer = new DJRenderer(sampleRate, bank, config, info => this.update(info));
     this.progression = [];
     this.anchor = null;
+    this.holdPlayback = false;
     this.renderer.configure({ beatmap, beatmapRevision });
-    this.port.onmessage = ({ data }) => this.renderer.configure(data);
+    this.port.onmessage = ({ data }) => {
+      if (typeof data.holdPlayback === 'boolean') this.holdPlayback = data.holdPlayback;
+      else this.renderer.configure(data);
+    };
   }
 
   update(info) {
@@ -30,7 +34,7 @@ class DoodleJazzProcessor extends AudioWorkletProcessor {
   }
 
   process(_inputs, [[left, right] = []]) {
-    if (right) this.renderer.render(left, right);
+    if (right && !this.holdPlayback) this.renderer.render(left, right);
     return true;
   }
 }

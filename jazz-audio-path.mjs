@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-const directModule = new URL('./jazz-worklet.mjs?v=21', import.meta.url);
-const bufferedModule = new URL('./jazz-buffer-output.mjs?v=2', import.meta.url);
+const directModule = new URL('./jazz-worklet.mjs?v=22', import.meta.url);
+const bufferedModule = new URL('./jazz-buffer-output.mjs?v=3', import.meta.url);
 const workerModule = new URL('./jazz-buffer-worker.mjs?v=1', import.meta.url);
 
 function sampleBuffers(value, buffers = new Set()) {
@@ -9,7 +9,7 @@ function sampleBuffers(value, buffers = new Set()) {
   return buffers;
 }
 
-export async function createJazzAudioPath(context, processorOptions) {
+export async function createJazzAudioPath(context, processorOptions, bufferOptions = {}) {
   const output = { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] };
   async function live() {
     await context.audioWorklet.addModule(directModule);
@@ -20,7 +20,7 @@ export async function createJazzAudioPath(context, processorOptions) {
   let node, worker;
   try {
     await context.audioWorklet.addModule(bufferedModule);
-    node = new AudioWorkletNode(context, 'doodle-jazz-buffered', output);
+    node = new AudioWorkletNode(context, 'doodle-jazz-buffered', { ...output, processorOptions: bufferOptions });
     worker = new Worker(workerModule, { type: 'module', name: 'Doodle Jazz audio renderer' });
   } catch (error) {
     node?.port.close();

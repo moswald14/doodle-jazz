@@ -96,6 +96,31 @@ test('the output coasts across six seconds of renderer delay and eases into sile
   assert.equal(returned.length, output.capacity);
 });
 
+test('the longer Android buffer holds its musical position and coasts through ten seconds of renderer delay', () => {
+  messages = [];
+  const output = new BufferedJazzOutput({ processorOptions: { bufferSeconds: 12, startSeconds: 4, refillSeconds: 6 } });
+  output.port.onmessage({ data: { rendererPort: { postMessage() {} } } });
+  const block = () => ({ left: new Float32Array(4096).fill(.2), right: new Float32Array(4096).fill(.4), events: [] });
+  for (let i = 0; i < 46; i++) output.receive(block());
+  assert.equal(output.buffering, true);
+  output.receive(block());
+  assert.equal(output.buffering, false);
+  for (let i = output.count; i < output.capacity; i++) output.receive(block());
+
+  const left = new Float32Array(128), right = new Float32Array(128);
+  const queued = output.queued;
+  output.port.onmessage({ data: { holdPlayback: true } });
+  output.process([], [[left, right]]);
+  assert.equal(output.queued, queued);
+  assert.equal(output.frame, 0);
+  assert.equal(left.at(-1), 0);
+
+  output.port.onmessage({ data: { holdPlayback: false } });
+  for (let i = 0; i < 3750; i++) output.process([], [[left, right]]);
+  assert(left.at(-1) > .1 && right.at(-1) > .2);
+  assert.equal(output.underruns, 0);
+});
+
 test('Chad gets a full range of distinct lines before repeating', () => {
   const next = createChadLines();
   const heard = Array.from({ length: 47 }, next);

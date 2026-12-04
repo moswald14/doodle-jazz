@@ -196,9 +196,10 @@ test('Focus moves a continuing mix in small steps', () => {
   }
 });
 
-async function fixture(t, { stored = {}, entries = [], url = address } = {}) {
+async function fixture(t, { stored = {}, entries = [], url = address, lastStation } = {}) {
   const elements = new Map(), selectors = new Map(), events = new Map(), worklets = [], copied = [], rotations = [];
   const storage = new Map([[prefsKey, JSON.stringify({ ...playback, ...stored })], [stationsKey, JSON.stringify(entries)]]);
+  if (lastStation) storage.set('doodle-jazz-active-station', lastStation);
   let hold = false, release;
   class Element {
     constructor(tag = 'div') { this.tagName = tag.toUpperCase(); this.children = []; this.listeners = new Map(); this.attributes = new Map();
@@ -276,6 +277,7 @@ async function fixture(t, { stored = {}, entries = [], url = address } = {}) {
     async change(id, value) { const field = elements.get(id); field.value = value; await field.fire('change'); },
     async input(id, value) { const field = elements.get(id); field.value = value; await field.fire('input'); },
     click: id => elements.get(id).fire('click'),
+    chooseGenre: genre => styleButtons.find(button => button.dataset.style === genre).fire('click'),
     prefs: () => JSON.parse(storage.get(prefsKey)),
     scenes: () => worklets.flatMap(node => node.messages.filter(message => message.scene).map(message => message.scene)),
     async settleRotation() {
@@ -296,8 +298,8 @@ async function fixture(t, { stored = {}, entries = [], url = address } = {}) {
   };
 }
 
-async function station(name, tempo) {
-  const current = { ...JAZZ_DEFAULT_SETTINGS, ...playback, tempo, piano: 71, bass: 87, drums: 52, keyRoot: 5 };
+async function station(name, tempo, mix = {}) {
+  const current = { ...JAZZ_DEFAULT_SETTINGS, ...playback, tempo, piano: 71, bass: 87, drums: 52, keyRoot: 5, ...mix };
   const link = await makeJazzStationLink(address, current, tempo * 17, [], name);
   return { name, code: new URL(link).search.slice(1), station: await readJazzStationLink(link) };
 }
@@ -346,6 +348,49 @@ test('timed station rotation filters by mood while exact manual station recall k
   assert.equal(f.scenes().at(-1).composition.tempo, 144); assert.equal(f.scenes().at(-1).composition.seed, bright.station.seed);
   f.ack(f.scenes().at(-1)); assert.equal(f.field('mood').value, 'sleepy');
   assert.equal(f.field('tempo').value, '144'); assert.equal(f.field('piano').value, '71');
+});
+
+test('fresh starts and random shuffles cannot introduce Polka', () => {
+  for (const mood of Object.keys(settings.JAZZ_MOODS)) for (let seed = 0; seed < 256; seed++) {
+    assert.equal(settings.jazzMixUsesPolka(settings.djShuffleSettings({ mood }, seed)), false);
+    const mix = settings.djShuffleSettings({ style: 'swing', pianoStyle: 'bossa', bassStyle: 'latin', beatPattern: 'funk', mood }, seed);
+    assert.equal(settings.jazzMixUsesPolka(mix), false);
+  }
+});
+
+test('Polka is skipped at startup and in automatic station choices, but still plays when chosen directly', async t => {
+  const polka = await station('Dance hall', 132, { style: 'polka', beatsPerBar: 2 });
+  const polkaPart = await station('Accordion quartet', 112, { pianoStyle: 'polka' });
+  const swing = await station('Swing station', 116);
+  const entries = [polka, polkaPart, swing].map(({ name, code }) => ({ name, code }));
+  const f = await fixture(t, { entries, lastStation: polka.code, stored: {
+    style: 'polka', beatsPerBar: 2, pianoStyle: 'polka', shuffleMode: 'stations', shuffleMinutes: 5
+  } });
+  await f.click('play');
+  assert.equal(settings.jazzMixUsesPolka(f.worklets[0].options.processorOptions.config), false);
+  await f.click('next-station');
+  await f.settleRotation();
+  assert.equal(f.scenes().at(-1).composition.seed, swing.station.seed);
+  f.ack(f.scenes().at(-1));
+
+  f.emit(300);
+  await f.settleRotation();
+  assert.equal(f.scenes().at(-1).composition.seed, swing.station.seed);
+  f.ack(f.scenes().at(-1));
+  f.field('station-choice').value = polka.code;
+  await f.click('station-open');
+  assert.equal(f.scenes().at(-1).composition.style, 'polka');
+  assert.equal(f.scenes().at(-1).composition.seed, polka.station.seed);
+
+  const manual = await fixture(t, { stored: { shuffleMode: 'random', shuffleMinutes: 5 } });
+  await manual.chooseGenre('polka');
+  await manual.click('play');
+  assert.equal(manual.worklets[0].options.processorOptions.config.style, 'polka');
+  manual.emit(300);
+  assert.equal(settings.jazzMixUsesPolka(manual.scenes().at(-1).composition), false);
+  const shared = await fixture(t, { url: address + '?' + polkaPart.code });
+  await shared.click('play');
+  assert.equal(shared.worklets[0].options.processorOptions.config.pianoStyle, 'polka');
 });
 
 test('saved-stations mode waits honestly when none fit; mixed mode uses a mood-guided random mix', async t => {
