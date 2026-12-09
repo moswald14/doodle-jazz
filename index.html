@@ -4,24 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="An endless, original jazz trio for the Doodleverse. Original music played locally. Settle in, stay awhile.">
-<title>Doodle Jazz · The Doodleverse jazz room</title>
+<meta name="description" content="Original jazz that finds your rhythm. Shape your taste, save musical moments, and let your daily routine guide the band.">
+<title>DoodleJazz · Find your rhythm</title>
 <link rel="canonical" href="https://moswald14.github.io/doodle-jazz/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Doodle Jazz">
 <meta property="og:url" content="https://moswald14.github.io/doodle-jazz/">
-<meta property="og:title" content="Doodle Jazz · Endless original jazz">
-<meta property="og:description" content="An endless jazz trio in your browser. Pick a mood, mix the band, or open a shared station and listen.">
-<meta property="og:image" content="https://moswald14.github.io/doodle-jazz/genre-art/doodle-jazz-preview.jpg">
-<meta property="og:image:type" content="image/jpeg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="600">
-<meta property="og:image:alt" content="Doodle Jazz wordmark beside a jazz trio playing piano, upright bass and drums.">
+<meta property="og:title" content="DoodleJazz · Your personal jazz radio">
+<meta property="og:description" content="Original jazz shaped by your taste and your day. Meet your note and radio companions, find a groove, and keep the good parts.">
+<meta property="og:image" content="https://moswald14.github.io/doodle-jazz/assets/doodlejazz-mascot-duo.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1254">
+<meta property="og:image:height" content="1254">
+<meta property="og:image:alt" content="A yellow musical-note character and a separate red retro radio fist-bump over colorful brush strokes, with the DoodleJazz wordmark.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Doodle Jazz · Endless original jazz">
-<meta name="twitter:description" content="An endless jazz trio in your browser. Pick a mood, mix the band, or open a shared station and listen.">
-<meta name="twitter:image" content="https://moswald14.github.io/doodle-jazz/genre-art/doodle-jazz-preview.jpg">
-<meta name="twitter:image:alt" content="Doodle Jazz wordmark beside a jazz trio playing piano, upright bass and drums.">
+<meta name="twitter:title" content="DoodleJazz · Your personal jazz radio">
+<meta name="twitter:description" content="Original jazz shaped by your taste and your day. Meet your note and radio companions, find a groove, and keep the good parts.">
+<meta name="twitter:image" content="https://moswald14.github.io/doodle-jazz/assets/doodlejazz-mascot-duo.png">
+<meta name="twitter:image:alt" content="A yellow musical-note character and a separate red retro radio fist-bump over colorful brush strokes, with the DoodleJazz wordmark.">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" type="image/png" sizes="64x64" href="./doodle-jazz-favicon.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -29,12 +29,16 @@
 <link rel="stylesheet" href="./jazz.css?v=7">
 <link rel="stylesheet" href="./jazz-controls.css?v=17">
 <link rel="stylesheet" href="./jazz-stage.css?v=6">
+<link rel="stylesheet" href="./jazz-personal.css?v=1">
+<link rel="stylesheet" href="./jazz-radio-room.css?v=1">
 </head>
 <body>
 <header class="masthead">
-  <div class="brand"><img class="brand-icon" src="./doodle-jazz-favicon.png" width="39" height="39" alt=""><h1 class="wordmark">doodle<span>jazz</span></h1></div>
+  <div class="brand"><img class="brand-icon" src="./assets/doodlejazz-mascot-duo.png" width="39" height="39" alt=""><h1 class="wordmark">doodle<span>jazz</span></h1></div>
   <div class="edition">
-    <a href="#jazz-controls" class="controls-link">Controls</a>
+    <a href="#personal-room" class="controls-link">Your station</a>
+    <a href="#radio-room" class="controls-link">World radio</a>
+    <a href="#jazz-controls" class="controls-link">Band controls</a>
     <a id="tip-creator" class="controls-link" href="https://paypal.me/moz144" target="_blank" rel="noopener noreferrer" aria-label="Tip the creator on PayPal">Tip</a>
     <button type="button" class="dark-toggle" id="night" aria-pressed="false">
       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.8 12.7A7.3 7.3 0 0 1 7.3 3.2 7.3 7.3 0 1 0 16.8 12.7Z"/></svg>
@@ -43,9 +47,17 @@
   </div>
 </header>
 <main>
+  <section class="doodle-hero" aria-labelledby="doodle-welcome">
+    <div><p class="room-eyebrow">A STATION WITH A SOUL</p>
+      <h2 id="doodle-welcome">Find your<br><em>rhythm.</em></h2>
+      <p class="doodle-intro">A little jazz. A little you. Original music that follows your taste, leaves room to breathe, and makes itself at home in your day.</p>
+      <div class="hero-tags"><span>Always original</span><span>Made for your moment</span><span>Played right here</span></div>
+    </div>
+    <img class="doodle-duo" src="./assets/doodlejazz-mascot-duo.png" width="1254" height="1254" fetchpriority="high" alt="Your DoodleJazz companions: a smiling yellow musical note in sunglasses fist-bumping a separate red retro radio, surrounded by colorful brush strokes.">
+  </section>
   <section class="player" id="player" data-genre="swing" aria-label="Jazz player">
     <div class="stage">
-      <div class="stage-top"><p class="stage-edition">Renaissance sessions</p><div class="live"><span class="small-dot" aria-hidden="true"></span><span id="live-label">TAKE A SEAT</span></div></div>
+      <div class="stage-top"><p class="stage-edition">The living jazz room</p><div class="live"><span class="small-dot" aria-hidden="true"></span><span id="live-label">TAKE A SEAT</span></div></div>
       <div class="stage-set">
         <h2 class="track-name" id="track-name">Doodle Jazz</h2>
         <p class="track-info" id="track-info">Piano, upright bass &amp; drums</p>
@@ -67,9 +79,10 @@
   </section>
   <p class="notice" id="status" role="status" aria-live="polite">Press Play jazz to start.</p>
   <p id="desktop-download" class="notice" hidden><a href="https://github.com/moswald14/doodle-jazz/releases/latest">Get the Windows app update</a></p>
+  <section class="personal-room" id="personal-room" aria-label="Your personal DoodleJazz station"></section>
   <section id="jazz-controls" aria-labelledby="jazz-controls-title">
     <div class="jazz-control-heading">
-      <h2 id="jazz-controls-title">Controls</h2>
+      <h2 id="jazz-controls-title">Inside the band</h2>
       <div class="jazz-output" aria-label="Output volume">
         <button type="button" id="mute" aria-label="Mute jazz" aria-pressed="false">Mute</button>
         <label for="volume">Volume</label>
@@ -283,6 +296,7 @@
     <p id="earlier-recording-status" role="status"></p>
     <ul id="earlier-recording-list"></ul>
   </details>
+  <section id="radio-room" aria-label="DoodleJazz World Radio"></section>
 </main>
 <footer>
   <p>MADE FOR THE DOODLEVERSE.<br>Sound made here, on your device. <a href="https://github.com/moswald14/doodle-jazz">Source code</a> · <a href="https://github.com/moswald14/doodle-jazz/tree/main/sounds">Sound credits</a></p>
@@ -299,6 +313,6 @@
     <p>Doodle Jazz uses a new random ID each Eastern day to count one playback start per browser. The count begins when the music is playing with the volume on.</p>
   </details>
 </footer>
-<script type="module" src="./jazz-player.mjs?v=37"></script>
+<script type="module" src="./jazz-player.mjs?v=38"></script>
 </body>
 </html>

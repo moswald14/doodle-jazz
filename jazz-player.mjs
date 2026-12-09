@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { DJ_NOTES, DJ_STYLES, DJRandom, djClamp, djMakeBank } from './jazz-core.mjs?v=19';
+import { DJ_NOTES, DJ_STYLES, DJRandom, djClamp, djMakeBank, validateJazzPersonality } from './jazz-core.mjs?v=20';
 import { genreMeter } from './jazz-genres.mjs?v=2';
 import { loadJazzRecordings } from './jazz-acoustic.mjs?v=3';
 import { JAZZ_MAX_VOLUME, JAZZ_MOODS, JAZZ_OPENING_MIX_FIELDS, JAZZ_PART_STYLE_FIELDS, JAZZ_SHUFFLE_FIELDS, JAZZ_SHUFFLE_MODES,
@@ -12,13 +12,16 @@ import { createJazzBandUI } from './jazz-band-ui.mjs?v=15';
 import { createJazzAnnouncer, createJazzVoiceSettings } from './jazz-announcer.mjs?v=13';
 import { createJazzBroadcast } from './jazz-broadcast.mjs?v=6';
 import { makeJazzScatBank } from './jazz-scat.mjs';
-import { createJazzAudioPath } from './jazz-audio-path.mjs?v=4';
+import { createJazzAudioPath } from './jazz-audio-path.mjs?v=5';
 import { parseJazzDotVoice } from './jazz-dot-voices.mjs';
-import { JAZZ_DEFAULT_SETTINGS, validateJazzArrangement } from './jazz-radio-contract.mjs?v=7';
+import { JAZZ_DEFAULT_SETTINGS, validateJazzArrangement, validateRadioSettings } from './jazz-radio-contract.mjs?v=7';
 import { loadLearnedProgressions, readLegacyProgressions, rememberLikedProgression, showEarlierRecordings } from './jazz-library.mjs?v=11';
 import { createListenerCounter } from './listener-analytics.mjs';
 import { prepareBeatmap } from './beatmap/render-request.mjs?v=9';
 import { loadBeatmapProjects } from './beatmap/live-project.mjs';
+import { createJazzPersonalRoom } from './jazz-personal-ui.mjs?v=1';
+import { createJazzMoments } from './jazz-moments.mjs?v=1';
+import { createJazzRadioRoom } from './jazz-radio-room.mjs?v=1';
 
 void (async () => {
   const $ = id => document.getElementById(id), storageKey = 'doodle-jazz-browser-v1';
@@ -94,6 +97,9 @@ void (async () => {
   const save = () => { if (!sharedSource) try { localStorage.setItem(storageKey, JSON.stringify(prefs)); } catch {} };
   const openingOverrides = new Set();
   let context = null, node = null, master = null, wet = null, analyser = null, musicGate = null;
+  let personalRoom = null, radioRoom = null, musicalPersonality = null;
+  let requestedPersonalMeta = null, audiblePersonalMeta = null, audibleSettings = null;
+  const moments = typeof createJazzMoments === 'function' ? createJazzMoments() : null;
   const previousMixes = [];
   let movingStation = false, navigationVersion = 0;
   let state = 'idle', busy = false, sessionToken = 0, meterData;
@@ -230,6 +236,7 @@ void (async () => {
 
   function learn(progressions) {
     learnedProgressions = progressions;
+    if (requestedPersonalMeta) return;
     favoriteProgressions = progressionMemory();
     node?.port.postMessage({ composition: { favoriteProgressions } });
     paintBand();
@@ -278,6 +285,10 @@ void (async () => {
     const target = likeTarget;
     likesPending++;
     try {
+      if (personalRoom && await personalRoom.onLike(target, audiblePersonalMeta?.context ?? 'manual')) {
+        notice('This progression is saved for your current personal mode.');
+        return;
+      }
       learn(await rememberLikedProgression(target));
       if (likesPending === 1) notice('The band will remember that progression.');
     } catch {
@@ -328,6 +339,8 @@ void (async () => {
     if (!android && 'mediaSession' in navigator) navigator.mediaSession.playbackState = playing ? 'playing' : next === 'paused' ? 'paused' : 'none';
     paintBand();
     paintLike();
+    personalRoom?.onPlaybackState(next);
+    if (playing) radioRoom?.pause();
   }
   function paintPrefs() {
     for (const id of ['volume', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']) $(id).value = prefs[id];
@@ -381,7 +394,19 @@ void (async () => {
     if (context && master) master.gain.setTargetAtTime(prefs.muted ? 0 : level * 1.25, context.currentTime, 0.025);
     if (prefs.muted || !prefs.volume) announcer.cancel();
   }
+  function leavePersonalMix(settings = personalSettings()) {
+    if (!personalRoom) return;
+    personalRoom.manualChange({ ...settings, personality: null });
+    musicalPersonality = null; requestedPersonalMeta = null;
+    favoriteProgressions = progressionMemory();
+  }
   function composition(change) {
+    if (personalRoom) {
+      leavePersonalMix();
+      if (node) queueScene('Your manual mix', { ...change, personality: null, favoriteProgressions });
+      else { audiblePersonalMeta = null; audibleSettings = personalSettings(); }
+      return;
+    }
     node?.port.postMessage({ composition: change });
     if (node) { pendingChange = true; notice('The trio will pick up your changes at a bar line.'); }
   }
@@ -404,6 +429,8 @@ void (async () => {
     if (info.sceneApplied) {
       if (info.sceneApplied === pendingShuffle?.id) {
         const { station, bandDrumRevision, label } = pendingShuffle;
+        audiblePersonalMeta = pendingShuffle.personalMeta ?? null;
+        audibleSettings = pendingShuffle.personalSettings ?? null;
         announceScene = pendingShuffle;
         pendingShuffle = null; pendingChange = false;
         if (station) applyStation(station, bandDrumRevision);
@@ -501,7 +528,8 @@ void (async () => {
       if (!savedGroove && !sharedSource && !activeStation) applyOpeningMix(seed);
       const created = await createJazzAudioPath(ctx, {
         bank: playbackBank(bank ?? djMakeBank(), recordings), ...drumSelection, config: {
-          ...validateJazzArrangement(prefs), seed, style: prefs.style, tempo: prefs.tempo, swing: prefs.swing / 100, favoriteProgressions
+          ...validateJazzArrangement(prefs), seed, style: prefs.style, tempo: prefs.tempo, swing: prefs.swing / 100, favoriteProgressions,
+          ...(musicalPersonality ? { personality: musicalPersonality } : {})
         }
       }, audioBuffer);
       if (token !== sessionToken) { created.port.close(); created.disconnect(); return; }
@@ -518,6 +546,15 @@ void (async () => {
       node.connect(dry).connect(compressor); node.connect(room).connect(wet).connect(compressor);
       musicGate = ctx.createGain();
       compressor.connect(analyser).connect(master).connect(musicGate).connect(ctx.destination);
+      audibleSettings = { ...prefs, personality: musicalPersonality, trackMutes: { ...prefs.trackMutes } };
+      audiblePersonalMeta = requestedPersonalMeta;
+      if (moments) {
+        try {
+          await moments.attach(ctx, musicGate);
+          if (token !== sessionToken) { moments.detach(); return; }
+          personalRoom?.onCaptureReady(true);
+        } catch { personalRoom?.onCaptureReady(false); }
+      }
       sendLevels(); masterVolume();
       ctx.onstatechange = () => {
         if (token !== sessionToken || ctx !== context) return;
@@ -559,6 +596,8 @@ void (async () => {
   }
   function stop() {
     sessionToken++;
+    moments?.detach();
+    personalRoom?.onCaptureReady(false);
     pendingShuffle = null;
     announceScene = null;
     lastInfo = null;
@@ -664,6 +703,7 @@ void (async () => {
 
   async function moveStation(direction) {
     if ($('next-station').disabled) return;
+    leavePersonalMix();
     const token = sessionToken, version = ++navigationVersion;
     movingStation = true;
     paintNavigation();
@@ -699,10 +739,13 @@ void (async () => {
     const settings = station?.settings ?? prefs;
     const levels = Object.fromEntries(parts.map(role => [role, settings.trackMutes[role] ? 0 : settings[role] / 100]));
     const id = crypto.randomUUID(), bandDrumRevision = station ? drumSelection.beatmapRevision + 1 : undefined;
-    pendingShuffle = { id, label, station, bandDrumRevision, timed: timed || pendingShuffle?.timed, navigation };
+    pendingShuffle = { id, label, station, bandDrumRevision, timed: timed || pendingShuffle?.timed, navigation,
+      ...(personalRoom || requestedPersonalMeta ? { personalMeta: requestedPersonalMeta,
+        personalSettings: { ...settings, personality: musicalPersonality, trackMutes: { ...settings.trackMutes } } } : {}) };
     paintShuffle();
     const { style, tempo, swing } = settings;
-    const composition = { ...validateJazzArrangement(settings), style, tempo, swing: swing / 100, ...change };
+    const composition = { ...validateJazzArrangement(settings), style, tempo, swing: swing / 100,
+      ...(personalRoom ? { personality: musicalPersonality } : {}), ...change };
     node.port.postMessage({ scene: { id, composition, levels, bandDrumRevision } });
     notice(label + (state === 'paused' ? ' starts at the next available phrase after you resume.' : ' starts at the next phrase.'));
   }
@@ -722,6 +765,7 @@ void (async () => {
   }
   function openStation(station, timed = false, navigation = false) {
     navigationVersion++;
+    leavePersonalMix({ ...prefs, ...station.settings });
     const label = station.name ? 'Station “' + station.name + '”' : 'The previous set';
     if (node) {
       queueScene(label, { newSet: true, seed: station.seed, favoriteProgressions: progressionMemory(station) }, station, timed, navigation);
@@ -738,6 +782,7 @@ void (async () => {
   }
   function applySettings(settings, label, timed = false) {
     for (const key of JAZZ_SHUFFLE_FIELDS) prefs[key] = settings[key];
+    if (!timed) leavePersonalMix();
     paintPrefs(); save();
     paintShuffleInfo(label);
     if (node) queueScene(label, {}, null, timed);
@@ -822,6 +867,7 @@ void (async () => {
   for (const id of ['volume', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']) $(id).addEventListener('input', () => {
     if (!node && id !== 'volume') openingOverrides.add(id);
     prefs[id] = Number($(id).value); paintPrefs(); save();
+    if (personalRoom && !['volume', 'tempo', 'swing'].includes(id)) composition({});
     if (id === 'volume') masterVolume();
     else if (id === 'room' && context) wet?.gain.setTargetAtTime(prefs.room / 100 * 0.45, context.currentTime, 0.05);
     else if (id === 'tempo') composition({ tempo: prefs.tempo });
@@ -884,6 +930,54 @@ void (async () => {
   paintStationName();
   showEarlierRecordings(playSavedGroove);
   paintPrefs(); paintState('idle'); requestAnimationFrame(meterTick);
+  function personalSettings() {
+    return { ...prefs, personality: musicalPersonality, trackMutes: { ...prefs.trackMutes } };
+  }
+  function applyPersonalMix(patch, label, progressions = [], metadata = null) {
+    const checked = validateRadioSettings({ ...prefs, ...patch });
+    Object.assign(prefs, checked);
+    musicalPersonality = validateJazzPersonality(patch.personality);
+    requestedPersonalMeta = metadata;
+    activeStation = null;
+    favoriteProgressions = metadata ? progressions : progressionMemory(null);
+    // A personal mode owns its transitions. Legacy automatic station shuffle stays off.
+    prefs.shuffleMinutes = 0;
+    if (metadata) { prefs.voice = false; announcer.cancel(); }
+    setShuffleDeadline();
+    for (const key of [...JAZZ_SHUFFLE_FIELDS, ...Object.keys(validateJazzArrangement(prefs))]) openingOverrides.add(key);
+    paintStationName(); paintPrefs(); save();
+    if (node) queueScene(label, { personality: musicalPersonality, favoriteProgressions });
+    else {
+      audibleSettings = personalSettings(); audiblePersonalMeta = metadata;
+      notice(label + ' is ready. Press Play jazz.');
+    }
+  }
+  if (typeof createJazzPersonalRoom === 'function') {
+    personalRoom = createJazzPersonalRoom({
+      root: $('personal-room'), sharedInitial: Boolean(sharedStation || sharedSource),
+      getSettings: personalSettings, getTrackName: () => $('track-name').textContent,
+      applyMix: applyPersonalMix,
+      restoreManual: settings => applyPersonalMix({ ...settings, personality: null }, 'Your manual mix'),
+      pause: () => pause(true),
+      setContextLikes(progressions) {
+        favoriteProgressions = progressions;
+        node?.port.postMessage({ composition: { favoriteProgressions } });
+      },
+      capture: metadata => moments.captureMoment({
+        ...metadata,
+        profile: audiblePersonalMeta?.profile ?? null, context: audiblePersonalMeta?.context ?? 'manual',
+        settings: { ...(audibleSettings ?? prefs), ...(lastInfo ? {
+          style: lastInfo.style, tempo: Math.round(lastInfo.tempo), swing: Math.round(lastInfo.swing * 100)
+        } : {}) }
+      })
+    });
+  }
+  if (typeof createJazzRadioRoom === 'function') {
+    radioRoom = createJazzRadioRoom({
+      root: $('radio-room'), getSettings: personalSettings,
+      getStationLink: () => stationLink(), pauseBand: () => pause(true), onStatus: notice
+    });
+  }
   android?.connect({
     pause: () => pause(true),
     stop,

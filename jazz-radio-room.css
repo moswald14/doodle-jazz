@@ -1,0 +1,24 @@
+.jazz-radio-room { margin: 1.5rem 0; color: var(--ink, #38212d); }
+.jazz-radio-room h2 { margin: 0 0 .4rem; }
+.jazz-radio-room h3 { margin: 0 0 .7rem; font-size: 1.1rem; }
+.jazz-radio-room p { line-height: 1.5; }
+.radio-room-intro { margin-top: 0; }
+.radio-room-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 1rem; }
+.radio-room-grid > section { padding: 1.25rem; border: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 18%, transparent); border-radius: 1rem; background: color-mix(in srgb, Canvas 94%, #f4b422); min-width: 0; }
+.radio-room-form { display: grid; gap: .65rem; }
+.radio-room-form label { display: grid; gap: .25rem; font-size: .88rem; }
+.jazz-radio-room input { box-sizing: border-box; width: 100%; padding: .55rem .7rem; border: 1px solid currentColor; border-radius: .4rem; background: Canvas; color: CanvasText; font: inherit; }
+.jazz-radio-room button { padding: .5rem .75rem; font: inherit; border: 1px solid currentColor; border-radius: .5rem; cursor: pointer; color: inherit; background: color-mix(in srgb, Canvas 85%, #f4b422); }
+.jazz-radio-room button:hover { background: color-mix(in srgb, Canvas 70%, #f4b422); }
+.jazz-radio-room :focus-visible { outline: 3px solid #079fa9; outline-offset: 3px; }
+.jazz-radio-room a { color: inherit; text-underline-offset: .2em; }
+.radio-room-actions, .radio-room-hosts { display: flex; flex-wrap: wrap; gap: .6rem 1rem; margin: 1rem 0; }
+.radio-room-streams { padding: 0; margin: 1rem 0; list-style: none; display: grid; gap: .65rem; }
+.radio-room-streams li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .65rem 0; border-bottom: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
+.radio-room-stream-title { display: grid; flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.radio-room-stream-title small, .radio-room-small, .radio-room-empty { font-size: .82rem; opacity: .8; }
+.jazz-radio-room audio { width: 100%; margin-top: .4rem; }
+.radio-room-playing, .radio-room-status { font-size: .9rem; }
+.radio-room-status { min-height: 1.5em; }
+.jazz-radio-room [hidden] { display: none !important; }
+@media (max-width: 760px) { .radio-room-grid { grid-template-columns: 1fr; } .radio-room-grid > section { padding: 1rem; } }

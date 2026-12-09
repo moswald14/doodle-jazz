@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-const directModule = new URL('./jazz-worklet.mjs?v=22', import.meta.url);
+const directModule = new URL('./jazz-worklet.mjs?v=23', import.meta.url);
 const bufferedModule = new URL('./jazz-buffer-output.mjs?v=3', import.meta.url);
 const workerModule = new URL('./jazz-buffer-worker.mjs?v=1', import.meta.url);
 

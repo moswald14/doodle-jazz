@@ -2,6 +2,14 @@
 
 [Listen to Doodle Jazz](https://moswald14.github.io/doodle-jazz/).
 
+## Personal Radio
+
+The web player now includes the separate note and radio companions, four personal listening modes, audible taste controls, CSV/JSON favorites imports, saved audio moments, local daily routines, and optional standard Bluetooth heart-rate input with an explicit simulator. World Radio lets you save HTTPS streams and prepare a station for broadcasting.
+
+See [Personal Radio: features, connections, privacy, and verification](PERSONAL-RADIO.md) for the implemented behavior and remaining external integrations. Personal profiles stay on the device. Existing compact station links remain compatible; use the separate taste export to move a personal profile.
+
+## The band
+
 Doodle Jazz plays original jazz in your browser. **I dig this!** sits alongside **Play jazz**. Save or open stations beside the **Controls** heading. Leave the name blank to save the station under the current stage title. The circle of fifths selects the key, with beats per bar and phrase length inside the circle.
 
 The band uses lossless recordings of grand piano, upright bass, acoustic drums, and tenor sax, with synthesized alternatives if the samples are unavailable. In swing, the drummer keeps time on the ride, closes the hi-hat on two and four, and answers the lead in the gaps. Cool jazz uses recorded brushes. **New set** and **Shuffle the trio** take effect when the current four-bar phrase ends, and larger tempo changes ease in over three bars. [Sound credits](sounds/)

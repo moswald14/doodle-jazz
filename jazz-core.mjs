@@ -15,9 +15,23 @@ const DJ_STYLES = DJ_GENRES;
 const DJ_DRUM_FALLBACK = { foot: 'hat', snare: 'brush', sweep: 'brush' };
 const DJ_COMPOSITION_FIELDS = ['style', 'tempo', 'swing', 'seed', 'newSet', 'beatsPerBar', 'phraseBars',
   'pianoStyle', 'bassStyle', 'beatPattern', 'beatOnly', 'keyRoot', 'favorLikes', 'singer', 'sax',
-  'pianoSolos', 'bassSolos', 'drumFills', 'featuredPlayer', 'favoriteProgressions'];
+  'pianoSolos', 'bassSolos', 'drumFills', 'featuredPlayer', 'favoriteProgressions', 'personality'];
 const djClamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const djFreq = n => 440 * Math.pow(2, (n - 69) / 12);
+// Personality is an opt-in composition control. Keep it out of the ordinary
+// score metadata and never coerce malformed imported preferences into music.
+export function validateJazzPersonality(value) {
+  if (value == null) return null;
+  if (typeof value !== 'object' || Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value))) throw new Error('Invalid jazz personality.');
+  const result = {};
+  for (const key of ['density', 'repetition', 'harmony', 'syncopation']) {
+    const setting = Object.hasOwn(value, key) ? value[key] : 50;
+    if (!Number.isFinite(setting) || setting < 0 || setting > 100) throw new Error('Invalid jazz personality ' + key + '.');
+    result[key] = setting;
+  }
+  return result;
+}
 const DJ_MOTIFS = [[0, 2, 4, 2], [0, 3, 5, 3], [0, -2, -3, 0], [0, 2, 0, -2], [0, -1, 2, 0]];
 const DJ_CALL_RHYTHMS = [[0, 0.5, 1.5, 2], [0, 1, 1.5, 2.5], [0.5, 1, 2, 2.5]];
 // Four-bar solo phrases leave room at the start, develop a rhythmic idea,
@@ -75,13 +89,13 @@ const DJ_BASS_LENGTHS = { cool: 1.7, modal: 1.7, funk: .45, bossa: 1.12 };
 // Thirds and sevenths (sixths on sixth chords) carry the harmony. Enumerate
 // nearby rootless shapes and keep common tones instead of jumping to fixed
 // registers. One color tone leaves room for the bass and the melody.
-function djVoiceLead(root, quality, previous = []) {
+function djVoiceLead(root, quality, previous = [], colorTones) {
   const intervals = DJ_CHORDS[quality];
   if (!intervals) throw new Error('Unknown jazz chord quality.');
   const pitchClass = n => (n % 12 + 12) % 12;
   const candidates = interval => Array.from({ length: 25 }, (_, i) => i + 55)
     .filter(note => pitchClass(note) === pitchClass(root + interval));
-  const colors = quality === '13' ? [14, 21] : [intervals[4] ?? intervals[2]];
+  const colors = colorTones ?? (quality === '13' ? [14, 21] : [intervals[4] ?? intervals[2]]);
   const target = previous.length === 3 ? previous : [55, 60, 65];
   let best = null, bestCost = Infinity;
   for (const third of candidates(intervals[1])) for (const seventh of candidates(intervals[3])) {
@@ -106,6 +120,26 @@ class DJRandom {
     return this.state / 4294967296;
   }
   pick(a) { return a[Math.floor(this.next() * a.length)]; }
+}
+
+// Leave the bass and meter intact while giving the melody and chord attacks
+// more space or a little extra movement. Decisions use a separate bounded
+// stream, so an omitted personality never advances the original generator.
+function djPersonalityRhythm(rhythm, meter, personality, rng, fill = true) {
+  if (!rhythm.length) return rhythm;
+  const density = personality.density / 100, syncopation = personality.syncopation / 100;
+  let beats = rhythm.filter((_, index) => index === 0 || rng.next() < .2 + density * .8);
+  if (fill && density > .5 && rng.next() < (density - .5) * 2) {
+    const spaces = Array.from({ length: meter * 2 }, (_, index) => index / 2)
+      .filter(beat => rhythm.every(existing => Math.abs(beat - existing) >= .5));
+    if (spaces.length) beats = [...beats, rng.pick(spaces)];
+  }
+  beats = beats.map(beat => {
+    if (syncopation < .5 && rng.next() < 1 - syncopation * 2) return Math.min(meter - 1, Math.round(beat));
+    if (syncopation > .5 && Number.isInteger(beat) && rng.next() < (syncopation - .5) * 2) return beat + .5;
+    return beat;
+  });
+  return [...new Set(beats.filter(beat => beat >= 0 && beat < meter))].sort((a, b) => a - b);
 }
 
 function djValidateFavoriteProgressions(input) {
@@ -232,7 +266,8 @@ class DJComposer {
     this.drumFeel = new DJRandom(seed ^ 0x44d735ad);
     this.config = { style: 'swing', tempo: 112, swing: 0.64, ...config,
       ...validateJazzArrangement({ beatsPerBar: genreMeter(config.style), ...config }),
-      favoriteProgressions: Object.hasOwn(config, 'favoriteProgressions') ? djValidateFavoriteProgressions(config.favoriteProgressions) : [] };
+      favoriteProgressions: Object.hasOwn(config, 'favoriteProgressions') ? djValidateFavoriteProgressions(config.favoriteProgressions) : [],
+      ...(Object.hasOwn(config, 'personality') ? { personality: validateJazzPersonality(config.personality) } : {}) };
     this.pending = null;
     this.barIndex = 0; this.chordIndex = 0;
     this.bar = 0; this.chorus = 0; this.set = 1; this.lastMelody = 72; this.lastBass = 41;
@@ -244,22 +279,25 @@ class DJComposer {
     this.favorite = null;
     this.favoriteForWholeChart = false;
     this.requestedProgression = null;
+    this.personalityTheme = null;
   }
   configure(change) {
     const arrangement = validateJazzArrangement({ ...this.config, ...this.pending, ...change });
     this.pending = { ...this.pending, ...change, ...arrangement,
-      ...(Object.hasOwn(change, 'favoriteProgressions') ? { favoriteProgressions: djValidateFavoriteProgressions(change.favoriteProgressions) } : {}) };
+      ...(Object.hasOwn(change, 'favoriteProgressions') ? { favoriteProgressions: djValidateFavoriteProgressions(change.favoriteProgressions) } : {}),
+      ...(Object.hasOwn(change, 'personality') ? { personality: validateJazzPersonality(change.personality) } : {}) };
   }
   applyPending() {
     if (!this.pending) return;
     const change = this.pending; this.pending = null;
     const reset = (change.style && change.style !== this.config.style) || change.newSet
       || ['beatsPerBar', 'phraseBars', 'keyRoot'].some(key => Object.hasOwn(change, key) && change[key] !== this.config[key]);
-    if (change.pianoStyle !== this.config.pianoStyle) this.phrase = null;
+    if (change.pianoStyle !== this.config.pianoStyle) { this.phrase = null; this.personalityTheme = null; }
     if (change.seed) {
       this.rng = new DJRandom(change.seed);
       this.drumFeel = new DJRandom(change.seed ^ 0x44d735ad);
       this.config.seed = change.seed;
+      this.personalityTheme = null;
     }
     if (change.style && DJ_STYLES[change.style]) this.config.style = change.style;
     if (Number.isFinite(change.tempo)) this.config.tempo = djClamp(change.tempo, 55, 180);
@@ -268,11 +306,16 @@ class DJComposer {
     if (Object.hasOwn(change, 'favoriteProgressions')) {
       this.config.favoriteProgressions = change.favoriteProgressions;
     }
+    if (Object.hasOwn(change, 'personality')) {
+      this.config.personality = change.personality;
+      if (!change.personality) this.personalityTheme = null;
+    }
     if (reset) {
       this.bar = 0; this.chorus = 0; this.set++;
       this.tonic = this.config.keyRoot === 'auto' ? DJ_STYLES[this.config.style].tonic : this.config.keyRoot;
       this.motif = [...this.rng.pick(DJ_MOTIFS)];
       this.phrase = null; this.favorite = null;
+      this.personalityTheme = null;
       this.requestedProgression = change.playProgression || null;
     }
   }
@@ -349,6 +392,10 @@ class DJComposer {
     const bassSwing = bassChoice === 'genre' ? swing : DJ_STYLES[bassStyle].swing;
     const drumSwing = beatPattern === 'genre' ? swing : DJ_STYLES[drumStyle].swing;
     const events = [], rng = this.rng, seconds = 60 / this.config.tempo;
+    const personality = this.config.personality;
+    const personalitySeed = (this.config.seed || 7) ^ Math.imul(this.barIndex + 1, 0x85ebca6b);
+    const harmonyFeel = personality ? new DJRandom(personalitySeed ^ 0x27d4eb2f) : null;
+    const densityFeel = personality ? new DJRandom(personalitySeed ^ 0x165667b1) : null;
     const pianoFeel = DJ_DANCE_FEELS[pianoStyle], bassFeel = DJ_DANCE_FEELS[bassStyle];
     const compLength = pianoFeel?.compLength ?? DJ_COMP_LENGTHS[pianoStyle] ?? .72;
     const bassLength = bassFeel?.bassLength ?? DJ_BASS_LENGTHS[bassStyle] ?? .9;
@@ -387,6 +434,22 @@ class DJComposer {
       this.phrase = { rhythm: [...rhythm], callNotes: [], anchor: djClamp(this.lastMelody + rng.pick([-2, 0, 2]), 65, 75),
         delay: Math.min(0.018, seconds * (0.018 + rng.next() * 0.012)), level: 0.92 + rng.next() * 0.08 };
       if (pianoStyle === 'cool') this.phrase.anchor = djClamp(this.phrase.anchor, 67, 72);
+      if (personality) {
+        const memory = new DJRandom(personalitySeed ^ 0x7f4a7c15);
+        this.personalityTheme ??= { motif: [...this.motif], rhythm: [...this.phrase.rhythm],
+          anchor: this.phrase.anchor, rhythmSeed: personalitySeed };
+        // Bring the original hook back, rather than continually replacing it
+        // with the most recent variation. Answer/cadence bars still develop it.
+        if (memory.next() < personality.repetition / 100) {
+          this.motif = [...this.personalityTheme.motif];
+          this.phrase.rhythm = [...this.personalityTheme.rhythm];
+          this.phrase.anchor = this.personalityTheme.anchor;
+          this.phrase.rhythmSeed = this.personalityTheme.rhythmSeed;
+        } else {
+          this.motif = [...memory.pick(DJ_MOTIFS)];
+          this.phrase.rhythmSeed = personalitySeed;
+        }
+      }
     }
     const when = (beat, feel) => {
       const whole = Math.floor(beat), frac = beat - whole;
@@ -416,11 +479,20 @@ class DJComposer {
     compRhythm = expand(pianoFeel?.comp ?? compRhythm, pianoFeel?.cycle);
     if (solo === 'drums') compRhythm = phraseBar % 2 ? [] : compRhythm.slice(0, 1);
     else if (solo) compRhythm = compRhythm.filter((_, index) => index % 2 === 0);
+    if (personality) compRhythm = djPersonalityRhythm(compRhythm, meter, personality, new DJRandom(personalitySeed), !solo);
     for (const c of chords) {
       const rhythm = compRhythm.filter(b => b >= c.start && b < c.start + c.beats);
       if (!rhythm.length) continue;
       const root = pianoStyle === 'polka' ? this.nearestPitch(c.root, 59, 53, 64) : null;
-      const voicing = root === null ? djVoiceLead(c.root, c.quality, this.lastVoicing) :
+      let colors;
+      if (personality) {
+        const intervals = DJ_CHORDS[c.quality], color = personality.harmony / 100;
+        if (color < .5 && harmonyFeel.next() < 1 - color * 2) colors = [intervals[2]];
+        else if (color > .5 && harmonyFeel.next() < (color - .5) * 2) {
+          colors = c.quality === '7♭9' || c.quality === 'ø7' ? [intervals[4] ?? 14] : [intervals[4] ?? 14, 21];
+        }
+      }
+      const voicing = root === null ? djVoiceLead(c.root, c.quality, this.lastVoicing, colors) :
         [root, root + DJ_CHORDS[c.quality][1], root + DJ_CHORDS[c.quality][2]];
       this.lastVoicing = voicing;
       for (const beat of rhythm) {
@@ -495,6 +567,8 @@ class DJComposer {
       else if (this.chorus % 4 === 2) leadBeats = leadBeats.slice(0, 3);
     }
     if (meter !== 4) leadBeats = [...new Set(leadBeats.map(beat => Math.round(beat * meter) / 4).filter(beat => beat < meter))];
+    if (personality) leadBeats = djPersonalityRhythm(leadBeats, meter, personality,
+      new DJRandom((this.phrase.rhythmSeed ?? personalitySeed) ^ 0x9e3779b1), phraseRole !== 'cadence');
     if (replyBeats.length) leadBeats = leadBeats.filter(beat => beat <= replyBeats[0] - .5);
     leadBeats.forEach((beat, i) => {
       const c = at(beat), intervals = DJ_CHORDS[c.quality], last = i === leadBeats.length - 1;
@@ -503,9 +577,14 @@ class DJComposer {
       const [low, high, center] = solo ? DJ_SOLO_RANGE[solo] : [60, 84, this.phrase.anchor];
       const lift = solo ? [0, 3, 5, -2][phraseBar] : (answer ? 3 : 0);
       const target = djClamp(solo ? this.lastMelody * .58 + (center + lift) * .42 + contour : center + lift + contour, low, high - 2);
-      const tones = last && (solo || phraseRole === 'repeat' || phraseRole === 'cadence') ? [intervals[1], intervals[3]] :
+      let tones = last && (solo || phraseRole === 'repeat' || phraseRole === 'cadence') ? [intervals[1], intervals[3]] :
         pianoStyle === 'modal' ? (style === 'modal' ? [0, 2, 3, 5, 7, 9, 10] : [0, 2, intervals[1], 5, intervals[2], 9, intervals[3]]) :
           pianoStyle === 'funk' ? (style === 'funk' ? [0, 3, 5, 7, 10] : [0, intervals[1], 5, intervals[2], intervals[3]]) : intervals;
+      if (personality && !last) {
+        const color = personality.harmony / 100;
+        if (color < .5 && harmonyFeel.next() < 1 - color * 2) tones = intervals.slice(0, 3);
+        else if (color > .5 && beat % 1 && harmonyFeel.next() < (color - .5) * 2) tones = [intervals[3], intervals[4] ?? 14];
+      }
       let choices = tones.map(t => this.nearestPitch(c.root + t, target, low, high));
       if (phraseRole === 'repeat' && last) {
         const endings = choices.filter(note => note !== this.phrase.callNotes[i]?.note);
@@ -558,6 +637,7 @@ class DJComposer {
       const mistiming = beat === 0 ? 0 : (this.drumFeel.next() * 2 - 1) * Math.min(.008, seconds * .014);
       const time = djClamp(when(beat, drumSwing) + mistiming, 0, meter * seconds - .002);
       const velocity = level * (.9 + this.drumFeel.next() * .2);
+      if (personality && beat % 1 && densityFeel.next() >= .2 + personality.density * .008) return;
       events.push({ instrument, role: 'drums', note: 0, beat, time, duration: 0, velocity });
     };
     const percussion = DJ_DANCE_FEELS[drumStyle];
@@ -797,6 +877,7 @@ class DJRenderer {
           const composition = Object.fromEntries(DJ_COMPOSITION_FIELDS.filter(key => Object.hasOwn(c, key)).map(key => [key, c[key]]));
           validateJazzArrangement({ ...this.composer.config, ...composition });
           if (Object.hasOwn(composition, 'favoriteProgressions')) djValidateFavoriteProgressions(composition.favoriteProgressions);
+          if (Object.hasOwn(composition, 'personality')) composition.personality = validateJazzPersonality(composition.personality);
           const bandDrumRevision = Number.isSafeInteger(scene.bandDrumRevision) && scene.bandDrumRevision > 0 ? scene.bandDrumRevision : undefined;
           this.pendingScene = { id: scene.id, composition, bandDrumRevision, levels: { piano: levels.piano, bass: levels.bass, drums: levels.drums } };
         } catch { /* A malformed scene cannot partially replace a queued arrangement. */ }

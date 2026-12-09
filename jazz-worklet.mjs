@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import { DJRenderer } from './jazz-core.mjs?v=19';
+import { DJRenderer } from './jazz-core.mjs?v=20';
 
 class DoodleJazzProcessor extends AudioWorkletProcessor {
   constructor({ processorOptions: { bank, config, beatmap = null, beatmapRevision = 0 } }) {
