@@ -216,7 +216,7 @@ export function createJazzPersonalRoom(bridge) {
   });
   $('personal-surprise').addEventListener('click', () => chooseMode('discovery'));
   function paintFavorites() {
-    $('favorites-summary').textContent = state.favorites.length + ' favorites on this device · explicit tags guide suggestions.';
+    $('favorites-summary').textContent = state.favorites.length + (state.favorites.length === 1 ? ' favorite' : ' favorites') + ' on this device · explicit tags guide suggestions.';
     $('favorites-preview').replaceChildren(...state.favorites.slice(-5).map(item =>
       element('li', item.title + (item.artist ? ' — ' + item.artist : '') + (item.tags.length ? ' · ' + item.tags.join(', ') : ''))));
     $('favorites-suggest').disabled = !state.favorites.length; $('favorites-clear').disabled = !state.favorites.length;
@@ -381,7 +381,9 @@ export function createJazzPersonalRoom(bridge) {
     }
     const adjustment = pulseAdjustment();
     const sourceLabel = heartSource === 'simulated' ? 'SIMULATED' : 'LIVE SENSOR';
-    $('heart-status').textContent = heartSource === 'off' ? 'No sensor connected. Your chosen mix plays normally.'
+    $('heart-status').textContent = heartSource === 'off' ? (sensor.supported
+      ? 'No sensor connected. Your chosen mix plays normally.'
+      : 'This browser cannot connect a Bluetooth heart-rate sensor. You can still use every music mode or try the simulator.')
       : adjustment.active ? sourceLabel + ' · ' + adjustment.bpm + ' BPM smoothed · ' + (activeMode === 'manual' ? 'Choose a personal mode to adapt the band.' : adjustment.reason)
       : sourceLabel + ' · ' + adjustment.reason + ' Your chosen mix plays normally.';
     $('heart-status').dataset.source = heartSource;

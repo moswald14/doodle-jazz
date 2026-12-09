@@ -19,7 +19,7 @@ import { loadLearnedProgressions, readLegacyProgressions, rememberLikedProgressi
 import { createListenerCounter } from './listener-analytics.mjs';
 import { prepareBeatmap } from './beatmap/render-request.mjs?v=9';
 import { loadBeatmapProjects } from './beatmap/live-project.mjs';
-import { createJazzPersonalRoom } from './jazz-personal-ui.mjs?v=1';
+import { createJazzPersonalRoom } from './jazz-personal-ui.mjs?v=2';
 import { createJazzMoments } from './jazz-moments.mjs?v=1';
 import { createJazzRadioRoom } from './jazz-radio-room.mjs?v=1';
 
@@ -286,7 +286,7 @@ void (async () => {
     likesPending++;
     try {
       if (personalRoom && await personalRoom.onLike(target, audiblePersonalMeta?.context ?? 'manual')) {
-        notice('This progression is saved for your current personal mode.');
+        notice('This progression is saved for the personal mode you heard.');
         return;
       }
       learn(await rememberLikedProgression(target));

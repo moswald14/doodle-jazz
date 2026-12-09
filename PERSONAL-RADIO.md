@@ -56,3 +56,17 @@ The optional browser scripts use Playwright with Chromium and a running local se
 The unit suite includes the unchanged 2,432-bar legacy composition hash, determinism across genres/meters, existing player and station behavior, malformed-input rejection, WAV sample bounds, local retention, export privacy, overnight/DST routines, sensor freshness, and connection cleanup. The browser scripts are intended to exercise actual generated audio, persisted WAV replay, UI state transitions, and narrow layouts; consult the test run results for what was verified in the current environment.
 
 This is a website source update. It does not replace a signed Windows/Android release or claim hardware pairing was tested on a physical watch.
+
+## Verification record — December 9, 2026
+
+- All 66 automated unit tests passed after integration.
+- GitHub Pages deployed the main implementation commit 037387ca865d36d8f933ea652137c0a49c30fd7c successfully.
+- The deployed page was opened in the cloud browser and its approved artwork and personal controls were visually inspected.
+- Live generated playback produced a positive output meter and advancing musical time. Dream mode changed the live arrangement and tempo through a phrase transition.
+- An 18-second moment was saved, replayed through native audio controls while the band paused, and remained available after a full page reload.
+- Manual favorite entry and explicit-tag suggestions worked; the suggestion remained a draft until Apply.
+- A local America/New_York routine selected its mode. Choosing another mode displayed the one-hour manual override. The test routine was disabled after verification.
+- The simulator displayed SIMULATED with smoothed BPM, adjusted the chosen tempo by a small amount, and restored it when disabled.
+- Station-link copying succeeded.
+
+The two optional headless browser scripts could not run in the local test environment because Chromium was missing and its download was unavailable. They are not counted as passed tests. A physical Bluetooth watch, external radio stream playback, account connections, and a narrow device viewport were not verified in this run.
