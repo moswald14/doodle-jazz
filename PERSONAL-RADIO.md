@@ -4,7 +4,7 @@ This web update adds personal listening modes to the existing local jazz engine.
 
 ## Player refinement beta
 
-**Play My Mix** starts the current personal mix, saved station, or shared arrangement. All playback controls are grouped below the track title. Volume and mute are device preferences and carry across station changes. **Stations & sharing** opens the saved stations and both link formats.
+**Play My Mix** starts the current personal mix, saved station, or shared arrangement. All playback controls are grouped below the track title. Volume and mute are device preferences and carry across station changes. Saved stations and both share buttons are visible below the player in **Stations & sharing**.
 
 Open **Inside the Band** for the instrument mix, timing, shuffle source, and announcer. **Your taste** contains Mirror, Complement, Dream, Discovery, the five musical personality controls, and the favorites and taste import tools. The same drawer gives saved moments, routines, and optional pulse input their own sections.
 

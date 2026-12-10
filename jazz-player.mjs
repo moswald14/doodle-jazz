@@ -845,15 +845,12 @@ void (async () => {
       status.textContent = 'Could not make the ' + label.toLowerCase() + ' link.';
       return;
     }
-    const share = document.querySelector('.jazz-share-options');
-    share.open = false;
     field.value = link;
     try {
       if (android) android.copy(link);
       else await navigator.clipboard.writeText(link);
       field.hidden = true;
       status.textContent = label + ' link copied.';
-      share.querySelector('summary').focus({ preventScroll: true });
     } catch {
       field.hidden = false;
       field.focus();

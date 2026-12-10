@@ -20,7 +20,7 @@
 .masthead .dark-toggle[aria-pressed="true"] { background: var(--gold); color: #173a31; border-color: var(--gold); }
 .masthead .wordmark { margin: 0; font-family: inherit; }
 main { padding-top: 12px; }
-.earlier-recordings button, .jazz-control-tools button, .jazz-share-options summary {
+.earlier-recordings button, .jazz-control-tools button {
   border: 1px solid var(--line);
   border-radius: 5px;
   padding: 8px 12px;
@@ -46,43 +46,26 @@ main { padding-top: 12px; }
   text-align: left;
   scroll-margin-top: 16px;
 }
-:is(#jazz-controls, #station-library)[open] { padding-bottom: 16px; }
-:is(#jazz-controls, #station-library) > summary {
+#station-library { padding-block: 10px 12px; }
+#station-library-title { margin: 0 0 8px; font: 650 14px/22px 'Segoe UI', Arial, sans-serif; }
+#jazz-controls[open] { padding-bottom: 16px; }
+#jazz-controls > summary {
   min-height: 44px;
   padding-block: 11px;
   font: 650 14px/22px 'Segoe UI', Arial, sans-serif;
   list-style-position: inside;
 }
-.jazz-control-heading {
+.station-library-controls {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
   flex-wrap: wrap;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
 }
 .jazz-control-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.jazz-control-heading .jazz-control-tools { margin-inline-start: auto; }
+#station-library .jazz-control-tools button { min-height: 42px; }
 .band-panel > .jazz-control-tools { margin: 14px 0; }
 .jazz-control-tools #shuffle-settings { background: var(--ink); color: var(--paper); }
-.jazz-share-options { position: relative; text-align: left; }
-.jazz-share-options summary { list-style-position: inside; }
-.jazz-share-choices {
-  display: grid;
-  gap: 4px;
-  position: absolute;
-  right: 0;
-  top: calc(100% + 4px);
-  z-index: 2;
-  min-width: 150px;
-  padding: 6px;
-  background: var(--white);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  box-shadow: 0 4px 12px #12191425;
-}
-.jazz-share-choices button { text-align: left; }
 #panel-band h3 { margin: 0 0 8px; font: 16px Georgia, serif; }
 #jazz-controls #shuffle-info { color: var(--muted); font-size: 12px; }
 #jazz-controls #shuffle-info:empty { display: none; }
