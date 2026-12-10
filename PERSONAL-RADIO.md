@@ -4,13 +4,13 @@ This web update adds personal listening modes to the existing local jazz engine.
 
 ## Player refinement beta
 
-**Play My Mix** starts the current personal mix, saved station, or shared arrangement. Volume, Mute, and Auto Shuffle stay in the player toolbar. Volume and mute are device preferences and carry across station changes. **Stations & sharing** opens the saved stations and both link formats.
+**Play My Mix** starts the current personal mix, saved station, or shared arrangement. All playback controls are grouped below the track title. Volume and mute are device preferences and carry across station changes. **Stations & sharing** opens the saved stations and both link formats.
 
 Open **Inside the Band** for the instrument mix, timing, shuffle source, and announcer. **Your taste** contains Mirror, Complement, Dream, Discovery, the five musical personality controls, and the favorites and taste import tools. The same drawer gives saved moments, routines, and optional pulse input their own sections.
 
 ## Beta backlog
 
-1. **Official DoodleJazz Radio.** Retire public World Radio and community broadcaster setup. Prepare Uppy (energetic), Easy (laid-back, working name), and Sleepy (calm). Each station needs a verified stream before the site can label it live. Keep personal stations and their share links.
+1. **Official DoodleJazz Radio.** World Radio and community broadcaster setup were retired from the web player. Prepare Uppy (energetic), Easy (laid-back, working name), and Sleepy (calm). Each station needs a verified stream before the site can label it live.
 2. **Public listening time.** Use the existing analytics infrastructure where it fits. Accumulate verified, unmuted playing time across concurrent listeners. Exclude idle, stopped, paused, and muted time. Make ingestion idempotent, publish aggregate totals only, and show an unavailable state when the total cannot be fetched. Use a vintage radio counter for the display.
 3. **Beta Testing.** Give experimental music a separate, opt-in audition area with a way back to the current mix. Keep normal station behavior independent of experiments.
 4. **Endless Fill and Hot Swing auditions.** Give Endless Fill a steady ride or hi-hat pulse, evolving snare, tom, brush, and ghost notes, recurring motifs, and stable harmony. Let piano and bass respond at soft, moderate, and energetic levels. For Hot Swing, use Cab Calloway's “Reefer Man” as a historical reference for early swing, rhythmic bass, instrumental responses, and lively percussion. Compose original material and audition both arrangements before integrating either one.
@@ -26,19 +26,18 @@ If bass pops recur, capture the station or track, timestamp, settings, output de
 - **Saved moments.** An AudioWorklet captures up to the preceding 20 seconds of the actual generated output. IndexedDB stores the latest 12 stereo PCM16 WAVs within 64 MiB. Replay uses the saved audio, while “More like this” generates a variation. Download important clips before removing browser data.
 - **Daily routines.** Local schedules use an explicit IANA time zone, including overnight and daylight-saving behavior. The first overlapping routine wins. Manual mode or band edits take priority for one hour. Routines resume when the page is awake; this is not an operating-system background scheduler.
 - **Optional pulse input.** An explicit user gesture can connect a device exposing the standard Bluetooth Heart Rate Service. Smoothed, fresh readings make bounded changes to tempo and density at phrase boundaries. Unwind, Focus, and Move are user-selected purposes. Disconnection, old readings, or lost sensor contact restore the chosen mix. The simulator is explicitly enabled and labeled.
-- **World Radio tools.** Save up to 12 HTTPS stream URLs and listen with native audio controls. Copy the existing compact station link or download a music-only broadcaster setup. Public streaming requires a running audio source and a separate streaming server.
 
 ## External connections
 
 No Spotify, Apple Music, YouTube, calendar, Samsung Health, or Health Connect account is connected by this update. A watch needs to expose the supported Bluetooth service; Galaxy Fit3 or other smartwatch compatibility is not assumed. File imports must come from sources that permit the intended use.
 
-No broadcast server, paid hosting subscription, public directory listing, or new scheduled publishing automation is created. The existing station-video workflow is unchanged. AzuraCast and Icecast links in the radio room lead to their official sites.
+The station-video workflow renders the scheduled Uppy and Sleepy videos from shared station settings. Official radio streams are planned separately.
 
 ## Storage and sharing
 
 - Musical profiles, favorites, routines, and context-specific chord likes use the local key doodle-jazz-personal-v1.
-- Pulse readings remain in memory. They are not included in profile exports, station links, broadcaster downloads, or saved-moment metadata.
-- Profile exports contain only the named five-factor taste profile. Broadcaster exports contain validated musical settings and the existing station URL.
+- Pulse readings remain in memory. They are not included in profile exports, station links, or saved-moment metadata.
+- Profile exports contain only the named five-factor taste profile.
 - Existing J1–J9 and S1/S2 link formats are unchanged. They share their original musical recipe, not new personal profiles, pulse readings, or routine data. Use the separate taste export to transfer a personal profile.
 - Saved audio records the generated output after its mix/effects and user volume. It does not use a microphone or record an external radio stream.
 - Metadata follows the scene acknowledged at audible playback. A 20-second recording can span a musical transition; replay remains the exact captured audio.
@@ -54,7 +53,6 @@ No broadcast server, paid hosting subscription, public directory listing, or new
 | jazz-personal-ui.mjs | Personal controls, local state, routines, simulator, and saved-moment UI |
 | jazz-moments.mjs | Capture lifecycle, WAV encoding, IndexedDB storage, metadata filtering |
 | jazz-moment-capture-worklet.mjs | Bounded audio ring buffer with a silent tap output |
-| jazz-radio-room.mjs | User-supplied streams, link sharing, and broadcaster exports |
 | jazz-player.mjs | Existing player integration and phrase-boundary scene changes |
 
 ## Run and verify

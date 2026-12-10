@@ -29,11 +29,14 @@
   grid-template-columns: max-content minmax(160px, 245px) max-content;
   align-items: center;
   gap: 10px 20px;
-  padding: 12px var(--stage-padding);
-  border-bottom: 1px solid var(--stage-rule);
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--stage-rule);
   color-scheme: dark;
 }
-.player-start, .jazz-output { display: flex; align-items: center; gap: 8px; }
+.player-transport, .player-start, .player-navigation, .jazz-output { display: flex; align-items: center; gap: 8px; }
+.player-transport { flex-wrap: wrap; }
+.player-toolbar .quiet-button { background: #251f22b8; }
 .output-level {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 4ch;
@@ -109,8 +112,6 @@
   font: 12px/1.55 var(--mono);
   overflow-wrap: anywhere;
 }
-#player .stage .transport { justify-content: flex-start; gap: 8px; padding: 14px 0 2px; }
-#player .stage .transport-left { width: auto; flex-wrap: wrap; gap: 8px; }
 #player .play { min-height: 46px; }
 #player .quiet-button, #player .icon-button { min-height: 40px; }
 #player #dig-this { border-color: #e3b5608c; color: var(--gold); font-weight: 600; white-space: nowrap; }
@@ -122,9 +123,11 @@
 #player .session { margin-inline: var(--stage-padding); padding: 13px 0; border-color: var(--stage-rule); color: var(--stage-muted); font-size: 10px; }
 .session-right { display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }
 
-@media (max-width: 760px) {
+@media (max-width: 1040px) {
   .player-toolbar { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; }
-  .player-start { grid-column: 1 / -1; }
+  .player-transport { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
   .player-shuffle { grid-template-columns: minmax(0, 1fr); gap: 3px; }
   .player-shuffle select { width: 100%; min-width: 88px; }
 }
@@ -144,9 +147,9 @@
   .stage-set { padding-top: 20px; }
   .stage .track-name { font-size: clamp(34px, 10vw, 49px); }
   .stage .track-info { font-size: 11px; }
-  #player .stage .transport-left { column-gap: 6px; }
   #player .play { min-width: auto; padding-inline: 10px; gap: 5px; }
-  .player-toolbar { padding-block: 10px; }
+  .player-start, .player-navigation { flex-basis: 100%; }
+  .player-start .play, .player-navigation button { flex: 1; justify-content: center; }
   .player-toolbar #mute { min-width: 56px; }
   #player .quiet-button { padding-inline: 7px; gap: 4px; }
   #player .icon-button { width: 34px; }

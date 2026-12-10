@@ -21,7 +21,6 @@ import { prepareBeatmap } from './beatmap/render-request.mjs?v=9';
 import { loadBeatmapProjects } from './beatmap/live-project.mjs';
 import { createJazzPersonalRoom } from './jazz-personal-ui.mjs?v=3';
 import { createJazzMoments } from './jazz-moments.mjs?v=1';
-import { createJazzRadioRoom } from './jazz-radio-room.mjs?v=1';
 
 void (async () => {
   const $ = id => document.getElementById(id), storageKey = 'doodle-jazz-browser-v1';
@@ -106,7 +105,7 @@ void (async () => {
   };
   const openingOverrides = new Set();
   let context = null, node = null, master = null, wet = null, analyser = null, musicGate = null;
-  let personalRoom = null, radioRoom = null, musicalPersonality = null;
+  let personalRoom = null, musicalPersonality = null;
   let requestedPersonalMeta = null, audiblePersonalMeta = null, audibleSettings = null;
   const moments = typeof createJazzMoments === 'function' ? createJazzMoments() : null;
   const previousMixes = [];
@@ -349,7 +348,6 @@ void (async () => {
     paintBand();
     paintLike();
     personalRoom?.onPlaybackState(next);
-    if (playing) radioRoom?.pause();
   }
   function paintPrefs() {
     for (const id of ['volume', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']) $(id).value = prefs[id];
@@ -980,12 +978,6 @@ void (async () => {
           style: lastInfo.style, tempo: Math.round(lastInfo.tempo), swing: Math.round(lastInfo.swing * 100)
         } : {}) }
       })
-    });
-  }
-  if (typeof createJazzRadioRoom === 'function') {
-    radioRoom = createJazzRadioRoom({
-      root: $('radio-room'), getSettings: personalSettings,
-      getStationLink: () => stationLink(), pauseBand: () => pause(true), onStatus: notice
     });
   }
   android?.connect({

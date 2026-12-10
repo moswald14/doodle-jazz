@@ -84,6 +84,9 @@ const range = async (id, value) => page.locator(`#${id}`).evaluate((input, value
   input.dispatchEvent(new Event('input', { bubbles: true }));
   input.dispatchEvent(new Event('change', { bubbles: true }));
 }, value);
+const transportButtons = ['#play', '#dig-this', '#previous-station', '#next-station', '#stop'];
+const playbackControls = [...transportButtons, '#volume', '#mute', '#shuffle-interval'];
+const stageToolbar = '.stage > .player-toolbar';
 const latestScene = () => page.evaluate(() => window.__djSmoke.scenes.at(-1));
 const waitScene = async id => {
   await page.waitForFunction(id => window.__djSmoke.applied.includes(id), id, { timeout: 45000 });
@@ -120,11 +123,12 @@ try {
     await page.locator('#play:not([disabled])').waitFor();
     assert.equal(await page.locator('#play-text').textContent(), 'Play My Mix');
     assert.equal(await page.locator('#jazz-controls').getAttribute('open'), null);
-    assert.equal(await page.locator('#radio-room').isVisible(), false);
+    assert.equal(await page.getByText('World Radio', { exact: true }).count(), 0);
+    assert.equal(await page.locator('#radio-room, .legacy-radio').count(), 0);
     assert.equal(await page.locator('#taste-energy').isVisible(), false);
     assert.equal(await page.locator('[data-mode="complement"]').isVisible(), false);
-    for (const selector of ['#play', '#volume', '#mute', '#shuffle-interval']) {
-      assert.equal(await page.locator('.player-toolbar ' + selector).isVisible(), true);
+    for (const selector of playbackControls) {
+      assert.equal(await page.locator(`${stageToolbar} ${selector}`).isVisible(), true);
     }
     assert.equal(await page.locator('.brand-icon').getAttribute('src'), './doodle-jazz-icon.png');
     assert.equal(await page.locator('img.doodle-duo').getAttribute('src'), './assets/doodlejazz-mascot-duo.png');
@@ -158,6 +162,8 @@ try {
     const worklets = await page.evaluate(() => window.__djSmoke.worklets);
     assert(worklets.includes('doodle-jazz-moment-capture'));
     assert(worklets.some(name => name === 'doodle-jazz-buffered' || name === 'doodle-jazz-live'));
+    await page.locator(`${stageToolbar} #stop`).click();
+    await page.waitForFunction(() => document.querySelector('#play-text').textContent === 'Play My Mix');
     return { ...wav, worklets };
   });
   await step('reload, list, exact replay and WAV download', async () => {
@@ -258,18 +264,27 @@ try {
     assert(!/heartReadings|timestamp|referenceBpm|simulated|140 BPM/.test(persisted));
     return { adjustedTempo: adjusted.composition.tempo, restoredTempo: restored.composition.tempo, freshStatus };
   });
-  await step('mobile toolbar and drawers fit at 320 and 390 px', async () => {
+  await step('controls fit below the stage title at 320, 390, and 590 px', async () => {
     await page.locator('#jazz-controls > summary').click();
-    for (const width of [320, 390]) {
+    for (const width of [320, 390, 590]) {
       await page.setViewportSize({ width, height: 844 });
       await page.evaluate(() => window.scrollTo(0, 0));
-      const toolbar = await page.locator('.player-toolbar').boundingBox();
-      for (const selector of ['#play', '#volume', '#mute', '#shuffle-interval']) {
-        const control = await page.locator(selector).boundingBox();
-        assert(control && control.x >= toolbar.x && control.x + control.width <= toolbar.x + toolbar.width,
-          `${selector} does not fit in the ${width} px toolbar`);
+      const toolbar = await page.locator(stageToolbar).boundingBox();
+      const title = await page.locator('.stage-set').boundingBox();
+      assert(toolbar.y >= title.y + title.height, 'The controls belong below the track title');
+      const buttons = [];
+      for (const selector of playbackControls) {
+        const control = await page.locator(`${stageToolbar} ${selector}`).boundingBox();
+        assert(control && control.x >= toolbar.x && control.x + control.width <= toolbar.x + toolbar.width &&
+          control.y >= toolbar.y && control.y + control.height <= toolbar.y + toolbar.height,
+        `${selector} does not fit in the ${width} px toolbar`);
+        if (transportButtons.includes(selector)) buttons.push(control.y + control.height / 2);
       }
       if (width === 390) await page.screenshot({ path: resolve(artifacts, 'mobile.png') });
+      if (width === 590) {
+        assert(Math.max(...buttons) - Math.min(...buttons) < 2, 'Transport buttons should share a row at 590 px');
+        await page.screenshot({ path: resolve(artifacts, 'compact.png') });
+      }
       await page.locator('#station-library > summary').click();
       await page.locator('.jazz-share-options > summary').click();
       const share = await page.locator('.jazz-share-choices').boundingBox();

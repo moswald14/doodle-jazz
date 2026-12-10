@@ -17,7 +17,14 @@
 .footer-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .footer-brand img { flex: 0 0 auto; border-radius: 16px; }
 #player { --stage-surface: #35242c; --stage-rule: #69514f; --stage-muted: #dfd0bd; border-radius: 20px; box-shadow: 0 13px 30px #56263114; }
-#player .stage { min-height: 218px; gap: 4px; padding-block: 16px; background: linear-gradient(95deg, #40232d 4%, #40232df2 29%, #193f3ca8 60%, #143a3773), var(--stage-image) right 44% / 73% auto no-repeat #263e37; }
+#player .stage {
+  min-height: 218px;
+  gap: 4px;
+  padding-block: 16px;
+  background: linear-gradient(to top, #231b20ec, transparent 58%),
+    linear-gradient(95deg, #40232d 4%, #40232df2 29%, #193f3ca8 60%, #143a3773),
+    var(--stage-image) right 44% / 73% auto no-repeat #263e37;
+}
 #player .stage-set { padding-block: 16px 8px; }
 #player .stage .track-name { font-size: clamp(35px, 4.5vw, 58px); }
 #player .stage .live { background: #35242cce; border-color: #edbc5266; }
@@ -128,7 +135,12 @@
   .masthead .edition { gap: 8px; letter-spacing: 0; }
   .masthead .dark-toggle { padding-inline: 9px; font-size: 11px; }
   #player { border-radius: 15px; }
-  #player .stage { min-height: 206px; background: linear-gradient(95deg, #40232df5 3%, #40232ddd 30%, #193f3c9e 76%), var(--stage-image) center 44% / cover no-repeat #263e37; }
+  #player .stage {
+    min-height: 206px;
+    background: linear-gradient(to top, #231b20ec, transparent 64%),
+      linear-gradient(95deg, #40232df5 3%, #40232ddd 30%, #193f3c9e 76%),
+      var(--stage-image) center 44% / cover no-repeat #263e37;
+  }
   #player .stage-set { width: 90%; padding-block: 17px 9px; }
   #player .stage .track-name { font-size: clamp(35px, 10vw, 49px); }
   .personal-heading { align-items: flex-start; gap: 10px; }

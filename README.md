@@ -4,7 +4,7 @@
 
 ## Personal Radio
 
-Press **Play My Mix** to start. The player toolbar also holds Volume, Mute, and Auto Shuffle. Open **Inside the Band** for the band mix and the four personal listening modes, including their musical personality and favorites controls. Saved audio moments, daily routines, and optional Bluetooth heart-rate input are in the same drawer.
+Press **Play My Mix** to start. The playback controls are together below the track title, including Previous, Next, Stop, Volume, Mute, and Auto Shuffle. Open **Inside the Band** for the band mix and the four personal listening modes, including their musical personality and favorites controls. Saved audio moments, daily routines, and optional Bluetooth heart-rate input are in the same drawer.
 
 See [Personal Radio: features, connections, privacy, and verification](PERSONAL-RADIO.md) for the implemented behavior and remaining external integrations. Personal profiles stay on the device. Existing compact station links remain compatible; use the separate taste export to move a personal profile.
 
