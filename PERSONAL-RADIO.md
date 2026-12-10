@@ -2,6 +2,22 @@
 
 This web update adds personal listening modes to the existing local jazz engine. It uses the approved artwork with the musical-note and radio characters kept separate.
 
+## Player refinement beta
+
+**Play My Mix** starts the current personal mix, saved station, or shared arrangement. Volume, Mute, and Auto Shuffle stay in the player toolbar. Volume and mute are device preferences and carry across station changes. **Stations & sharing** opens the saved stations and both link formats.
+
+Open **Inside the Band** for the instrument mix, timing, shuffle source, and announcer. **Your taste** contains Mirror, Complement, Dream, Discovery, the five musical personality controls, and the favorites and taste import tools. The same drawer gives saved moments, routines, and optional pulse input their own sections.
+
+## Beta backlog
+
+1. **Official DoodleJazz Radio.** Retire public World Radio and community broadcaster setup. Prepare Uppy (energetic), Easy (laid-back, working name), and Sleepy (calm). Each station needs a verified stream before the site can label it live. Keep personal stations and their share links.
+2. **Public listening time.** Use the existing analytics infrastructure where it fits. Accumulate verified, unmuted playing time across concurrent listeners. Exclude idle, stopped, paused, and muted time. Make ingestion idempotent, publish aggregate totals only, and show an unavailable state when the total cannot be fetched. Use a vintage radio counter for the display.
+3. **Beta Testing.** Give experimental music a separate, opt-in audition area with a way back to the current mix. Keep normal station behavior independent of experiments.
+4. **Endless Fill and Hot Swing auditions.** Give Endless Fill a steady ride or hi-hat pulse, evolving snare, tom, brush, and ghost notes, recurring motifs, and stable harmony. Let piano and bass respond at soft, moderate, and energetic levels. For Hot Swing, use Cab Calloway's “Reefer Man” as a historical reference for early swing, rhythmic bass, instrumental responses, and lively percussion. Compose original material and audition both arrangements before integrating either one.
+5. **Jazz Atlas.** Reuse the local catalog prototype separately from playback. Follow credited musicians, bands, sessions, recordings, versions, arrangements, and historical styles into a persistent graph with deduplication, source links, and provenance. Track catalog records, available audio, actual audio analysis, and broadcast rights separately. The current prototype follows metadata on demand.
+
+If bass pops recur, capture the station or track, timestamp, settings, output device, and a repeatable example before changing the bass engine. Keep the existing broadcast-video workflow in place.
+
 ## What works
 
 - **Mirror, Complement, Dream, and Discovery.** Each mode keeps an independent named taste profile. Energy changes musical pace and instrumentation; density, recurring hooks, harmonic color, and syncopation alter the notes the composer plays. Complement contrasts energy and space while preserving other preferences. Dream reduces activity and disables guest voices and solos.

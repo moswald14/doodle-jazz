@@ -2,7 +2,7 @@
 // Opt-in real Chromium smoke, outside the unit-test glob. Start the repository:
 //   python -m http.server 8766 --bind 127.0.0.1
 // Then: node tests/personal-room-browser.mjs
-// Optional: DJ_SMOKE_BASE_URL, DJ_SMOKE_ARTIFACT_DIR, CODEX_PRIMARY_RUNTIME_NODE_MODULES.
+// Optional: DJ_SMOKE_BASE_URL, DJ_SMOKE_ARTIFACT_DIR, PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH, CODEX_PRIMARY_RUNTIME_NODE_MODULES.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -16,7 +16,11 @@ const base = process.env.DJ_SMOKE_BASE_URL || 'http://127.0.0.1:8766/';
 const artifacts = process.env.DJ_SMOKE_ARTIFACT_DIR || resolve(tmpdir(), 'doodlejazz-personal-smoke');
 await mkdir(artifacts, { recursive: true });
 let browser;
-try { browser = await chromium.launch({ headless: true, args: ['--autoplay-policy=no-user-gesture-required'] }); }
+try {
+  browser = await chromium.launch({ headless: true,
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+    args: ['--autoplay-policy=no-user-gesture-required'] });
+}
 catch (error) {
   await writeFile(resolve(artifacts, 'report.json'), JSON.stringify({ base, passed: false, blocked: true,
     reason: 'Chromium could not launch. Install Playwright Chromium before running this opt-in check.', error: error.message }, null, 2) + '\n');
@@ -70,6 +74,8 @@ const step = async (name, run) => {
   const value = await run(); report.steps.push({ name, passed: true, ...(value ? { detail: value } : {}) });
 };
 const panel = async name => {
+  const band = page.locator('#jazz-controls');
+  if ((await band.getAttribute('open')) === null) await band.locator(':scope > summary').click();
   await page.locator(`[data-panel="${name}"]`).click();
   assert.equal(await page.locator(`#panel-${name}`).isVisible(), true);
 };
@@ -111,12 +117,24 @@ const readWavs = () => page.evaluate(async () => {
 try {
   await step('module boot and desktop UI', async () => {
     await page.goto(base, { waitUntil: 'networkidle' });
-    await page.locator('[data-mode="mirror"]').waitFor();
+    await page.locator('#play:not([disabled])').waitFor();
+    assert.equal(await page.locator('#play-text').textContent(), 'Play My Mix');
+    assert.equal(await page.locator('#jazz-controls').getAttribute('open'), null);
+    assert.equal(await page.locator('#radio-room').isVisible(), false);
+    assert.equal(await page.locator('#taste-energy').isVisible(), false);
+    assert.equal(await page.locator('[data-mode="complement"]').isVisible(), false);
+    for (const selector of ['#play', '#volume', '#mute', '#shuffle-interval']) {
+      assert.equal(await page.locator('.player-toolbar ' + selector).isVisible(), true);
+    }
+    assert.equal(await page.locator('.brand-icon').getAttribute('src'), './doodle-jazz-icon.png');
+    assert.equal(await page.locator('img.doodle-duo').getAttribute('src'), './assets/doodlejazz-mascot-duo.png');
+    assert.deepEqual(report.pageErrors, []); assert.deepEqual(report.localFailures, []);
+    await page.screenshot({ path: resolve(artifacts, 'desktop.png') });
+    await panel('taste');
     assert.equal(await page.locator('[data-mode="mirror"]').getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('#heart-simulate').isChecked(), false);
     assert.equal(await page.locator('#moment-save').isDisabled(), true);
-    assert.deepEqual(report.pageErrors, []); assert.deepEqual(report.localFailures, []);
-    await page.screenshot({ path: resolve(artifacts, 'desktop.png'), fullPage: true });
+    await panel('band');
   });
   await step('real AudioWorklet playback and non-silent persisted WAV', async () => {
     // Turn off optional speech through its real preference control for stable audio capture.
@@ -124,6 +142,8 @@ try {
     await page.locator('#play').click();
     await page.waitForFunction(() => document.querySelector('#play-text').textContent === 'Pause jazz');
     await page.waitForFunction(() => Number(document.querySelector('#signal').value) > 0.0001, null, { timeout: 25000 });
+    await page.locator('#dig-this').click();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('doodle-jazz-personal-v1'))?.likes.mirror?.length > 0);
     await panel('moments');
     await page.waitForFunction(() => !document.querySelector('#moment-save').disabled);
     await page.waitForTimeout(3400);
@@ -159,7 +179,9 @@ try {
     return { duration: replay.duration, persistedId: before.id };
   });
   await step('More like this restores the saved musical context', async () => {
+    await panel('taste');
     await page.locator('[data-mode="dream"]').click();
+    await panel('moments');
     await page.locator('#moments-list').getByRole('button', { name: 'More like this', exact: true }).click();
     assert.equal(await page.locator('[data-mode="mirror"]').getAttribute('aria-pressed'), 'true');
     assert.match(await page.locator('#personal-status').textContent(), /fresh variation/i);
@@ -214,7 +236,7 @@ try {
     assert.match(await page.locator('#routine-status').textContent(), /Smoke routine/);
     assert.equal(await page.locator('[data-mode="dream"]').getAttribute('aria-pressed'), 'true');
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('doodle-jazz-personal-v1')).routines.length), 1);
-    await page.locator('#routine-enabled').uncheck(); await page.locator('[data-mode="mirror"]').click();
+    await page.locator('#routine-enabled').uncheck(); await panel('taste'); await page.locator('[data-mode="mirror"]').click();
   });
   await step('explicit simulator, fresh updates, off restoration and privacy', async () => {
     await panel('pulse');
@@ -229,24 +251,95 @@ try {
       && !/140 BPM/.test(document.querySelector('#heart-status').textContent), null, { timeout: 7000 });
     const freshStatus = await page.locator('#heart-status').textContent();
     await page.locator('#heart-simulate').uncheck();
-    assert.match(await page.locator('#heart-status').textContent(), /No sensor connected/);
+    assert.match(await page.locator('#heart-status').textContent(), /No sensor connected|cannot connect a Bluetooth heart-rate sensor/);
     assert.equal(await page.locator('#heart-status').getAttribute('data-source'), 'off');
     const restored = await latestScene(); assert.equal(restored.composition.tempo, 139); assert.equal(restored.composition.personality.density, 78);
     const persisted = await page.evaluate(() => localStorage.getItem('doodle-jazz-personal-v1'));
     assert(!/heartReadings|timestamp|referenceBpm|simulated|140 BPM/.test(persisted));
     return { adjustedTempo: adjusted.composition.tempo, restoredTempo: restored.composition.tempo, freshStatus };
   });
-  await step('390 px mobile panels have no horizontal overflow', async () => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    for (const name of ['taste', 'moments', 'routine', 'pulse']) {
-      await panel(name);
-      const layout = await page.evaluate(() => ({ width: document.documentElement.clientWidth,
-        scroll: document.documentElement.scrollWidth,
-        overflow: [...document.querySelectorAll('body *')].filter(el => el.getClientRects().length
-          && el.getBoundingClientRect().right > innerWidth + 1).map(el => ({ tag: el.tagName, id: el.id, className: String(el.className) })).slice(0, 12) }));
-      assert(layout.scroll <= layout.width + 1, `${name} overflow: ${JSON.stringify(layout)}`);
+  await step('mobile toolbar and drawers fit at 320 and 390 px', async () => {
+    await page.locator('#jazz-controls > summary').click();
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const toolbar = await page.locator('.player-toolbar').boundingBox();
+      for (const selector of ['#play', '#volume', '#mute', '#shuffle-interval']) {
+        const control = await page.locator(selector).boundingBox();
+        assert(control && control.x >= toolbar.x && control.x + control.width <= toolbar.x + toolbar.width,
+          `${selector} does not fit in the ${width} px toolbar`);
+      }
+      if (width === 390) await page.screenshot({ path: resolve(artifacts, 'mobile.png') });
+      await page.locator('#station-library > summary').click();
+      await page.locator('.jazz-share-options > summary').click();
+      const share = await page.locator('.jazz-share-choices').boundingBox();
+      assert(share && share.x >= 0 && share.x + share.width <= width, `Share menu overflows at ${width}px`);
+      await page.locator('.jazz-share-options > summary').click();
+      await page.locator('#station-library > summary').click();
+      for (const name of ['band', 'taste', 'moments', 'routine', 'pulse']) {
+        await panel(name);
+        const layout = await page.evaluate(() => ({ width: document.documentElement.clientWidth,
+          scroll: document.documentElement.scrollWidth,
+          overflow: [...document.querySelectorAll('body *')].filter(el => el.getClientRects().length
+            && el.getBoundingClientRect().right > innerWidth + 1).map(el => ({ tag: el.tagName, id: el.id, className: String(el.className) })).slice(0, 12) }));
+        assert(layout.scroll <= layout.width + 1, `${name} overflow at ${width}px: ${JSON.stringify(layout)}`);
+      }
+      await page.locator('#jazz-controls > summary').click();
     }
-    await panel('taste'); await page.screenshot({ path: resolve(artifacts, 'mobile.png'), fullPage: true });
+  });
+  await step('output and timer survive personal changes, station changes, and older links', async () => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.locator('#shuffle-interval').selectOption('15');
+    await panel('taste');
+    await page.locator('[data-mode="complement"]').click();
+    assert.equal(await page.locator('#shuffle-interval').inputValue(), '15');
+    await page.locator('#station-library > summary').click();
+    await page.locator('#station-name').fill('Browser test preset');
+    await page.locator('#station-save-button').click();
+    await page.waitForFunction(() => document.querySelector('#station-status').textContent.includes('Saved'));
+    const startDocument = await page.evaluate(() => performance.timeOrigin);
+    await range('volume', 73);
+    await page.locator('#mute').click();
+    await page.waitForFunction(() => Number(document.querySelector('#signal').value) < 0.0001);
+    await page.locator('#station-open').click();
+    await page.waitForFunction(() => document.querySelector('#stations-heading').textContent === 'Browser test preset', null, { timeout: 45000 });
+    assert.equal(await page.evaluate(() => performance.timeOrigin), startDocument);
+    assert.equal(await page.locator('#play-text').textContent(), 'Pause jazz');
+    assert.equal(await page.locator('#volume').inputValue(), '73');
+    assert.equal(await page.locator('#mute').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#shuffle-interval').inputValue(), '15');
+    await page.locator('#mute').click();
+    await page.waitForFunction(() => Number(document.querySelector('#signal').value) > 0.0001);
+    await page.locator('#play').click();
+    await page.waitForFunction(() => document.querySelector('#play-text').textContent === 'Resume jazz');
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.locator('#stations-heading').waitFor();
+    assert.equal(await page.locator('#stations-heading').textContent(), 'Browser test preset');
+    assert.equal(await page.locator('#volume').inputValue(), '73');
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('doodle-jazz-browser-v1')));
+    await page.goto(new URL('?J1dldeQ3MyQHR', base).href, { waitUntil: 'networkidle' });
+    await page.locator('#play:not([disabled])').waitFor();
+    assert.equal(await page.locator('#tempo').inputValue(), '112');
+    assert.equal(await page.locator('#volume').inputValue(), '73');
+    await range('volume', 64);
+    await page.locator('#mute').click();
+    const fromLink = await page.evaluate(() => JSON.parse(localStorage.getItem('doodle-jazz-browser-v1')));
+    assert.deepEqual(fromLink, { ...saved, volume: 64, muted: true });
+    await page.goto(base, { waitUntil: 'networkidle' });
+    await page.locator('#play:not([disabled])').waitFor();
+    assert.equal(await page.locator('#volume').inputValue(), '64');
+    assert.equal(await page.locator('#mute').getAttribute('aria-pressed'), 'true');
+    await panel('taste');
+    assert.equal(await page.locator('#taste-energy').inputValue(), '84');
+    await page.locator('[data-mode="mirror"]').click();
+    await page.reload({ waitUntil: 'networkidle' });
+    assert.equal(await page.locator('#stations-heading').isVisible(), false);
+    await panel('taste');
+    assert.equal(await page.locator('[data-mode="mirror"]').getAttribute('aria-pressed'), 'true');
+    const personal = await page.evaluate(() => JSON.parse(localStorage.getItem('doodle-jazz-personal-v1')));
+    assert.equal(personal.favorites.length, 2);
+    assert(personal.likes.mirror.length > 0);
+    assert.equal(await page.locator('#moment-count').textContent(), '1');
   });
   assert.deepEqual(report.pageErrors, [], 'No unhandled browser errors');
   assert.deepEqual(report.localFailures, [], 'No failed local resources');

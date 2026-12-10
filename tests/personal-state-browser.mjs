@@ -109,7 +109,7 @@ async function fixture({ preferences = {}, bluetooth = 'immediate', deferStop = 
     let settings = { ...JAZZ_DEFAULT_SETTINGS, trackMutes: { piano: false, bass: false, drums: false }, personality: null };
     const calls = [];
     const bridge = {
-      root: document.getElementById('personal-room'), sharedInitial: false,
+      root: document.getElementById('personal-room'),
       getSettings: () => structuredClone(settings), getTrackName: () => 'Fixture tune',
       applyMix(patch, label, likes, metadata) {
         settings = { ...settings, ...structuredClone(patch) };
@@ -181,7 +181,7 @@ async function run(name, options, check) {
 }
 
 try {
-  const response = await fetch(new URL('jazz-personal-ui.mjs', base), { signal: AbortSignal.timeout(5000) });
+  const response = await fetch(new URL('jazz-personal-ui.mjs', base), { method: 'HEAD', signal: AbortSignal.timeout(5000) });
   if (!response.ok) throw new Error('The static server returned HTTP ' + response.status + ' for jazz-personal-ui.mjs.');
   browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
     ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}) });

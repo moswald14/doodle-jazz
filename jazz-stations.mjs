@@ -93,6 +93,7 @@ export function createJazzStations({ buildLink, openStation, onChange = () => {}
       const code = readStations().find(entry => entry.name === name)?.code;
       if (code) try { localStorage.setItem(lastStationKey, code); } catch {}
     },
+    clearRemembered() { try { localStorage.removeItem(lastStationKey); } catch {} },
     async next(currentName, { accepts = () => true, direction = 1, skipCurrent = false } = {}) {
       const stations = readStations();
       const current = stations.findIndex(entry => entry.name === currentName);

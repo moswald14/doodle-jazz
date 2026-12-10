@@ -12,34 +12,21 @@
 }
 .masthead { height: 84px; border-bottom-color: var(--line); }
 .masthead .wordmark { font-size: 24px; letter-spacing: -1px; }
-.masthead .brand-icon { width: 46px; height: 46px; border-radius: 13px; object-fit: cover; }
+.masthead .brand-icon { width: 42px; height: 42px; object-fit: contain; }
 .masthead .dark-toggle { min-height: 44px; border-radius: 24px; border-color: var(--line); background: var(--white); }
-.doodle-hero { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, .82fr); align-items: center; gap: 30px; padding: 28px 0 34px; }
-.doodle-hero > div { min-width: 0; padding-inline: 12px; }
-.room-eyebrow { margin: 0 0 14px; color: var(--room-teal); font: 700 11px/1.5 var(--mono); letter-spacing: .16em; }
-.doodle-hero h2 { max-width: 10ch; margin: 0 0 20px; color: var(--ink); font: 400 clamp(48px, 6.1vw, 78px)/1.02 Georgia, 'Times New Roman', serif; letter-spacing: -.052em; text-wrap: balance; }
-.doodle-hero h2 em { color: var(--room-teal); font-weight: 400; }
-.doodle-intro { max-width: 43ch; margin: 0; color: var(--muted); font-size: 16px; line-height: 1.75; }
-.hero-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 23px; }
-.hero-tags span { padding: 7px 11px; border: 1px solid var(--line); border-radius: 24px; background: var(--white); color: var(--ink); font: 600 11px/1.4 'Segoe UI', Arial, sans-serif; }
-.hero-tags span::before { content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 7px 2px 0; border-radius: 50%; background: var(--room-teal); }
-.hero-tags span:nth-child(2)::before { background: #b8495c; }
-.hero-tags span:nth-child(3)::before { background: #bc841d; }
-.doodle-duo { display: block; justify-self: center; width: min(100%, 352px); height: auto; aspect-ratio: 1; border-radius: 24%; transform: rotate(2deg); box-shadow: 0 16px 34px #5626310c; }
+.footer-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.footer-brand img { flex: 0 0 auto; border-radius: 16px; }
 #player { --stage-surface: #35242c; --stage-rule: #69514f; --stage-muted: #dfd0bd; border-radius: 20px; box-shadow: 0 13px 30px #56263114; }
-#player .stage { min-height: 260px; padding-block: 23px; background: linear-gradient(95deg, #40232d 4%, #40232df2 29%, #193f3ca8 60%, #143a3773), var(--stage-image) right 44% / 73% auto no-repeat #263e37; }
+#player .stage { min-height: 218px; gap: 4px; padding-block: 16px; background: linear-gradient(95deg, #40232d 4%, #40232df2 29%, #193f3ca8 60%, #143a3773), var(--stage-image) right 44% / 73% auto no-repeat #263e37; }
 #player .stage-set { padding-block: 16px 8px; }
 #player .stage .track-name { font-size: clamp(35px, 4.5vw, 58px); }
 #player .stage .live { background: #35242cce; border-color: #edbc5266; }
 #player .play { color: #40232d; background: var(--gold); }
 #player .play:hover { background: #f7d77e; }
 #player .quiet-button, #player .icon-button { min-height: 44px; }
-.personal-room { margin: 30px 0 32px; padding: clamp(22px, 3.1vw, 36px); border: 1px solid var(--line); border-radius: 22px; background: var(--white); color: var(--ink); font-size: 14px; line-height: 1.6; scroll-margin-top: 20px; }
-.personal-room *, .doodle-hero * { box-sizing: border-box; }
-.personal-room [hidden], .doodle-hero [hidden] { display: none !important; }
+.personal-room { color: var(--ink); font-size: 14px; line-height: 1.6; }
+.personal-room [hidden] { display: none !important; }
 .personal-room p { margin: 9px 0 16px; color: var(--muted); overflow-wrap: anywhere; }
-.personal-room .room-eyebrow { margin: 0 0 7px; color: var(--room-teal); }
-.personal-room h2 { margin: 0; color: var(--ink); font: 400 clamp(29px, 3vw, 38px)/1.15 Georgia, 'Times New Roman', serif; letter-spacing: -.035em; }
 .personal-room h3 { margin: 0 0 10px; color: var(--ink); font: 400 25px/1.25 Georgia, 'Times New Roman', serif; letter-spacing: -.025em; }
 .personal-room h4 { margin: 0 0 6px; font: 600 17px/1.4 'Segoe UI', Arial, sans-serif; overflow-wrap: anywhere; }
 .personal-heading, .personal-section-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
@@ -51,26 +38,25 @@
 .personal-room .personal-primary:hover:enabled { background: #1d5551; border-color: #1d5551; color: #fffdf7; }
 .personal-room #personal-manual { flex: 0 0 auto; border-radius: 24px; font-size: 12px; }
 .personal-room #personal-manual[aria-pressed="true"] { background: var(--ink); color: var(--white); border-color: var(--ink); }
-.personal-room :is(button, input, select, summary, a):focus-visible, .doodle-hero a:focus-visible { outline: 3px solid var(--room-focus); outline-offset: 4px; }
-.personal-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 24px 0 17px; }
-.personal-room .personal-mode { --mode-color: #256b67; --mode-wash: #e9f2ed; position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; min-height: 137px; padding: 18px 17px; border-radius: 14px; text-align: left; }
-.personal-mode::before { content: ''; width: 27px; height: 4px; margin-bottom: 7px; border-radius: 6px; background: var(--mode-color); }
+.personal-room :is(button, input, select, summary, a):focus-visible { outline: 3px solid var(--room-focus); outline-offset: 4px; }
+.personal-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 12px 0 23px; }
+.personal-room .personal-mode { --mode-color: #256b67; --mode-wash: #e9f2ed; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px; min-height: 83px; padding: 12px; border-radius: 10px; text-align: left; }
 .personal-room .personal-mode-complement { --mode-color: #963e54; --mode-wash: #f8eaf0; }
 .personal-room .personal-mode-dream { --mode-color: #69608e; --mode-wash: #efedf7; }
 .personal-room .personal-mode-discovery { --mode-color: #94600c; --mode-wash: #fff3d8; }
-.personal-mode strong { font: 400 24px/1.1 Georgia, 'Times New Roman', serif; letter-spacing: -.025em; }
+.personal-mode strong { font: 400 20px/1.1 Georgia, 'Times New Roman', serif; letter-spacing: -.025em; }
 .personal-mode span { color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.5; }
 .personal-room .personal-mode[aria-pressed="true"], .personal-room .personal-mode:hover:enabled { background: var(--mode-wash); border-color: var(--mode-color); }
-.personal-mode[aria-pressed="true"]::after { content: '✓'; position: absolute; top: 12px; right: 13px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--mode-color); color: #fffdf7; font-size: 12px; }
+.personal-room .personal-mode[aria-pressed="true"] { box-shadow: inset 0 -3px var(--mode-color); }
 .personal-room .personal-summary { margin: 0; color: var(--room-teal); font-size: 13px; font-weight: 600; }
 .personal-room .personal-status { margin: 10px 0 0; padding: 11px 14px; border-left: 3px solid var(--room-teal); border-radius: 0 7px 7px 0; background: var(--room-teal-soft); color: var(--ink); font-size: 12px; }
 .personal-room .personal-status:empty { display: none; }
 .personal-room .personal-status.error { border-color: #aa3a46; color: #8e2837; background: #fff0ed; }
-.personal-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 25px; border-bottom: 1px solid var(--line); }
-.personal-room .personal-nav button { min-height: 54px; padding: 12px 8px; border: 0; border-bottom: 3px solid transparent; border-radius: 9px 9px 0 0; background: transparent; color: var(--muted); font-size: 12px; }
+.personal-nav { display: flex; flex-wrap: wrap; gap: 4px; padding-block: 5px; border-block: 1px solid var(--line); }
+.personal-room .personal-nav button { min-height: 44px; padding: 7px 12px; border: 0; border-bottom: 3px solid transparent; border-radius: 7px; background: transparent; color: var(--muted); font-size: 12px; }
 .personal-room .personal-nav button[aria-pressed="true"] { border-bottom-color: var(--room-teal); background: var(--room-teal-soft); color: var(--room-teal); }
 .personal-nav #moment-count { display: inline-block; min-width: 20px; padding: 1px 5px; margin-left: 3px; border-radius: 20px; background: var(--soft); color: var(--ink); font: 600 10px/1.6 var(--mono); }
-.personal-panel { min-width: 0; padding-top: 28px; }
+.personal-panel { min-width: 0; padding-top: 16px; }
 .personal-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .95fr); gap: 35px; }
 .personal-two > div { min-width: 0; }
 .personal-import { padding-left: 30px; border-left: 1px solid var(--line); }
@@ -121,62 +107,35 @@
 .personal-room .pulse-state[data-source="simulated"] { border-color: #b17a17; background: #fff1d4; color: #714c17; }
 .personal-room #heart-reference { max-width: 160px; }
 .personal-room #heart-sim-value { display: inline-block; }
-.night .doodle-duo { box-shadow: 0 16px 36px #0003; }
 .night .personal-room .personal-primary { background: #9bd0c1; border-color: #9bd0c1; color: #1b3832; }
 .night .personal-room .personal-primary:hover:enabled { background: #b4e0d3; border-color: #b4e0d3; color: #1b3832; }
 .night .personal-room .personal-mode { --mode-color: #9bd0c1; --mode-wash: #243e39; }
 .night .personal-room .personal-mode-complement { --mode-color: #e8a4b6; --mode-wash: #472d39; }
 .night .personal-room .personal-mode-dream { --mode-color: #c1b7e9; --mode-wash: #383148; }
 .night .personal-room .personal-mode-discovery { --mode-color: #ebc56f; --mode-wash: #443820; }
-.night .personal-mode[aria-pressed="true"]::after { color: #211b1e; }
 .night .personal-room .personal-status.error { border-color: #eea4a8; background: #492a31; color: #ffd0cf; }
 .night .personal-room .pulse-state[data-source="simulated"] { border-color: #e5bd63; background: #443820; color: #f6d995; }
 @media (max-width: 850px) {
-  .doodle-hero { gap: 20px; padding-block: 24px 30px; }
-  .doodle-hero > div { padding-inline: 0; }
-  .doodle-intro { font-size: 14px; }
-  .personal-room { padding: 24px; }
-  .personal-modes { gap: 9px; }
-  .personal-room .personal-mode { padding: 15px 12px; }
-  .personal-mode strong { font-size: 21px; }
   .personal-two { grid-template-columns: minmax(0, 1fr); gap: 29px; }
   .personal-import { padding: 27px 0 0; border-left: 0; border-top: 1px solid var(--line); }
   .moment-card { grid-template-columns: minmax(0, 1fr); }
   .moment-card .personal-actions { justify-content: flex-start; max-width: none; }
 }
 @media (max-width: 600px) {
-  .masthead { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 8px; height: auto; min-height: 108px; padding-block: 10px; }
-  .masthead .brand { grid-column: 1 / 3; grid-row: 1; }
+  .masthead { height: 66px; gap: 8px; }
   .masthead .wordmark { font-size: 20px; }
-  .masthead .brand-icon { width: 36px; height: 36px; border-radius: 10px; }
-  .masthead .edition { display: contents; letter-spacing: 0; }
-  .masthead .controls-link { grid-row: 2; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 4px 0; font-size: 10px; line-height: 1.3; text-align: center; }
-  .masthead .dark-toggle { grid-column: 3 / 5; grid-row: 1; justify-self: end; padding-inline: 9px; font-size: 11px; }
-  .doodle-hero { grid-template-columns: minmax(0, 1fr) clamp(96px, 29vw, 150px); gap: 16px; padding: 24px 0 27px; }
-  .doodle-hero > div { display: contents; }
-  .doodle-hero .room-eyebrow { grid-column: 1 / -1; margin: 0; font-size: 10px; }
-  .doodle-hero h2 { grid-column: 1; grid-row: 2; align-self: center; max-width: none; margin: 0; font-size: clamp(36px, 11.3vw, 58px); }
-  .doodle-duo { grid-column: 2; grid-row: 2; width: 100%; border-radius: 23%; }
-  .doodle-intro { grid-column: 1 / -1; max-width: none; font-size: 14px; line-height: 1.65; }
-  .hero-tags { grid-column: 1 / -1; gap: 6px; margin-top: 0; }
-  .hero-tags span { padding: 6px 9px; font-size: 10px; }
+  .masthead .brand-icon { width: 36px; height: 36px; }
+  .masthead .edition { gap: 8px; letter-spacing: 0; }
+  .masthead .dark-toggle { padding-inline: 9px; font-size: 11px; }
   #player { border-radius: 15px; }
-  #player .stage { min-height: 260px; padding-block: 18px; background: linear-gradient(95deg, #40232df5 3%, #40232ddd 30%, #193f3c9e 76%), var(--stage-image) center 44% / cover no-repeat #263e37; }
+  #player .stage { min-height: 206px; background: linear-gradient(95deg, #40232df5 3%, #40232ddd 30%, #193f3c9e 76%), var(--stage-image) center 44% / cover no-repeat #263e37; }
   #player .stage-set { width: 90%; padding-block: 17px 9px; }
   #player .stage .track-name { font-size: clamp(35px, 10vw, 49px); }
-  .personal-room { margin-top: 23px; padding: 20px 16px; border-radius: 16px; }
   .personal-heading { align-items: flex-start; gap: 10px; }
-  .personal-room h2 { font-size: 29px; }
   .personal-room h3 { font-size: 24px; }
-  .personal-room .room-eyebrow { font-size: 9px; letter-spacing: .1em; }
   .personal-room #personal-manual { padding-inline: 11px; font-size: 11px; }
-  .personal-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 21px; gap: 10px; }
-  .personal-room .personal-mode { min-height: 128px; padding: 16px 13px; }
-  .personal-mode strong { font-size: 24px; }
-  .personal-mode span { font-size: 12px; }
-  .personal-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; border: 0; margin-top: 21px; }
-  .personal-room .personal-nav button { min-height: 48px; border-radius: 9px; border-bottom-width: 2px; background: var(--paper); font-size: 11px; }
-  .personal-panel { padding-top: 25px; }
+  .personal-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .personal-room .personal-nav button { padding-inline: 8px; font-size: 11px; }
   .personal-section-head { flex-direction: column; gap: 6px; }
   .personal-actions { gap: 8px; }
   .personal-actions > button { flex: 1 1 auto; }
@@ -191,5 +150,4 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .personal-room button { transition: none; }
-  .doodle-duo { transform: none; }
 }

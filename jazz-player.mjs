@@ -7,7 +7,7 @@ import { JAZZ_MAX_VOLUME, JAZZ_MOODS, JAZZ_OPENING_MIX_FIELDS, JAZZ_PART_STYLE_F
   jazzShuffleMinutes, jazzStageGenre, jazzStageTitle } from './jazz-settings.mjs?v=14';
 import { makeJazzSettingsLink, readJazzSettingsLink } from './jazz-share.mjs?v=11';
 import { makeJazzStationLink, readJazzStationLink } from './jazz-station-link.mjs?v=10';
-import { createJazzStations, loadLastJazzStation } from './jazz-stations.mjs?v=13';
+import { createJazzStations, loadLastJazzStation } from './jazz-stations.mjs?v=14';
 import { createJazzBandUI } from './jazz-band-ui.mjs?v=15';
 import { createJazzAnnouncer, createJazzVoiceSettings } from './jazz-announcer.mjs?v=13';
 import { createJazzBroadcast } from './jazz-broadcast.mjs?v=6';
@@ -19,7 +19,7 @@ import { loadLearnedProgressions, readLegacyProgressions, rememberLikedProgressi
 import { createListenerCounter } from './listener-analytics.mjs';
 import { prepareBeatmap } from './beatmap/render-request.mjs?v=9';
 import { loadBeatmapProjects } from './beatmap/live-project.mjs';
-import { createJazzPersonalRoom } from './jazz-personal-ui.mjs?v=2';
+import { createJazzPersonalRoom } from './jazz-personal-ui.mjs?v=3';
 import { createJazzMoments } from './jazz-moments.mjs?v=1';
 import { createJazzRadioRoom } from './jazz-radio-room.mjs?v=1';
 
@@ -94,7 +94,16 @@ void (async () => {
     const stored = sharedStation ? null : JSON.parse(localStorage.getItem('jazz-player-voices'));
     if (stored) for (const part of parts) if (stored[part]) assignments[part] = parseJazzDotVoice(stored[part]);
   } catch {}
-  const save = () => { if (!sharedSource) try { localStorage.setItem(storageKey, JSON.stringify(prefs)); } catch {} };
+  const save = ({ outputChanged = false } = {}) => {
+    if (sharedSource && !outputChanged) return;
+    try {
+      // Output belongs to the listener. Visiting a link must never save its musical recipe over theirs.
+      const saved = sharedSource
+        ? { ...JSON.parse(localStorage.getItem(storageKey)), volume: prefs.volume, muted: prefs.muted }
+        : prefs;
+      localStorage.setItem(storageKey, JSON.stringify(saved));
+    } catch {}
+  };
   const openingOverrides = new Set();
   let context = null, node = null, master = null, wet = null, analyser = null, musicGate = null;
   let personalRoom = null, radioRoom = null, musicalPersonality = null;
@@ -327,7 +336,7 @@ void (async () => {
     document.body.classList.toggle('playing', playing);
     document.body.dataset.audioState = next;
     if (changed) android?.state(next, $('track-name').textContent);
-    $('play-text').textContent = playing ? 'Pause jazz' : next === 'starting' ? 'Warming up…' : next === 'paused' ? 'Resume jazz' : 'Play jazz';
+    $('play-text').textContent = playing ? 'Pause jazz' : next === 'starting' ? 'Warming up…' : next === 'paused' ? 'Resume jazz' : 'Play My Mix';
     $('play').setAttribute('aria-label', $('play-text').textContent);
     $('play-icon').innerHTML = playing ? '<path d="M5 3h3v14H5Zm7 0h3v14h-3Z"/>' : '<path d="M5 2.7L17 10 5 17.3Z"/>';
     $('play').disabled = next === 'starting' || playing && prefs.neverStop;
@@ -345,6 +354,7 @@ void (async () => {
   function paintPrefs() {
     for (const id of ['volume', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']) $(id).value = prefs[id];
     for (const id of ['volume', 'swing', 'room', 'piano', 'bass', 'drums']) $(id + '-value').textContent = prefs[id] + '%';
+    $('volume').setAttribute('aria-valuetext', prefs.volume + ' percent');
     $('tempo-value').textContent = prefs.tempo + ' BPM';
     $('tempo').setAttribute('aria-valuetext', prefs.tempo + ' beats per minute');
     document.documentElement.classList.toggle('night', prefs.night);
@@ -355,6 +365,7 @@ void (async () => {
     $('never-stop').setAttribute('aria-pressed', prefs.neverStop);
     $('never-stop-status').textContent = prefs.neverStop ? 'Playback locked' : '';
     $('shuffle-interval').value = prefs.shuffleMinutes;
+    $('shuffle-interval').querySelector('option[value="0"]').disabled = prefs.neverStop;
     $('shuffle-mode').value = prefs.shuffleMode;
     $('shuffle-mode').disabled = !prefs.shuffleMinutes;
     $('mood').value = prefs.mood;
@@ -535,7 +546,7 @@ void (async () => {
       if (token !== sessionToken) { created.port.close(); created.disconnect(); return; }
       node = created;
       node.port.onmessage = e => receive(e.data, token);
-      node.onprocessorerror = () => { if (token === sessionToken) { stop(); notice('The trio was interrupted. Press Play jazz to start a fresh session.', true); } };
+      node.onprocessorerror = () => { if (token === sessionToken) { stop(); notice('The trio was interrupted. Press Play to start a fresh session.', true); } };
       master = ctx.createGain(); master.gain.value = 0;
       const compressor = ctx.createDynamicsCompressor();
       compressor.threshold.value = -12; compressor.knee.value = 10; compressor.ratio.value = 3;
@@ -636,6 +647,7 @@ void (async () => {
   });
   $('shuffle-interval').addEventListener('change', () => {
     prefs.shuffleMinutes = jazzShuffleMinutes(Number($('shuffle-interval').value), prefs.neverStop);
+    $('shuffle-interval').value = prefs.shuffleMinutes;
     setShuffleDeadline();
     $('shuffle-mode').disabled = !prefs.shuffleMinutes;
     save();
@@ -725,7 +737,7 @@ void (async () => {
       if (node) queueScene('The next set', { newSet: true, seed: openingSeed, favoriteProgressions: progressionMemory(next) }, next, false, true);
       else {
         applyStation(next, drumSelection.beatmapRevision + 1);
-        notice('The next set is ready. Press Play jazz.');
+        notice('The next set is ready.');
       }
     } finally {
       movingStation = false;
@@ -771,7 +783,7 @@ void (async () => {
       queueScene(label, { newSet: true, seed: station.seed, favoriteProgressions: progressionMemory(station) }, station, timed, navigation);
     } else {
       applyStation(station, drumSelection.beatmapRevision + 1);
-      if (state === 'idle') notice(label + ' is ready. Press Play jazz.');
+      if (state === 'idle') notice(label + ' is ready.');
     }
   }
   function paintShuffleInfo(label) {
@@ -788,7 +800,7 @@ void (async () => {
     if (node) queueScene(label, {}, null, timed);
     else {
       for (const key of JAZZ_SHUFFLE_FIELDS) openingOverrides.add(key);
-      notice(label + ' is ready. Press Play jazz.');
+      notice(label + ' is ready.');
     }
   }
   function shuffleBand(timed = false) {
@@ -862,11 +874,11 @@ void (async () => {
     return initialMemory.then(() => makeJazzStationLink(shareAddress, settings, seed, favoriteProgressions, name));
   }
   $('copy-station').addEventListener('click', () => void copyLink('Station', () => stationLink()));
-  $('mute').addEventListener('click', () => { prefs.muted = !prefs.muted; masterVolume(); paintPrefs(); save(); });
+  $('mute').addEventListener('click', () => { prefs.muted = !prefs.muted; masterVolume(); paintPrefs(); save({ outputChanged: true }); });
   $('night').addEventListener('click', () => { prefs.night = !prefs.night; paintPrefs(); save(); });
   for (const id of ['volume', 'tempo', 'swing', 'room', 'piano', 'bass', 'drums']) $(id).addEventListener('input', () => {
     if (!node && id !== 'volume') openingOverrides.add(id);
-    prefs[id] = Number($(id).value); paintPrefs(); save();
+    prefs[id] = Number($(id).value); paintPrefs(); save({ outputChanged: id === 'volume' });
     if (personalRoom && !['volume', 'tempo', 'swing'].includes(id)) composition({});
     if (id === 'volume') masterVolume();
     else if (id === 'room' && context) wet?.gain.setTargetAtTime(prefs.room / 100 * 0.45, context.currentTime, 0.05);
@@ -885,7 +897,7 @@ void (async () => {
     $('shuffle-info').textContent = '';
     paintPrefs(); save();
     composition({ style: prefs.style, tempo: prefs.tempo, swing: prefs.swing / 100, beatsPerBar: prefs.beatsPerBar, ...genres });
-    if (!node) notice(DJ_STYLES[prefs.style].name + ' is ready. Press Play jazz.');
+    if (!node) notice(DJ_STYLES[prefs.style].name + ' is ready.');
   }));
   document.querySelectorAll('[data-mute]').forEach(button => button.addEventListener('click', () => {
     const role = button.dataset.mute; prefs.trackMutes[role] = !prefs.trackMutes[role];
@@ -938,23 +950,21 @@ void (async () => {
     Object.assign(prefs, checked);
     musicalPersonality = validateJazzPersonality(patch.personality);
     requestedPersonalMeta = metadata;
+    if (metadata && activeStation && !sharedSource) stations.clearRemembered();
     activeStation = null;
     favoriteProgressions = metadata ? progressions : progressionMemory(null);
-    // A personal mode owns its transitions. Legacy automatic station shuffle stays off.
-    prefs.shuffleMinutes = 0;
     if (metadata) { prefs.voice = false; announcer.cancel(); }
-    setShuffleDeadline();
     for (const key of [...JAZZ_SHUFFLE_FIELDS, ...Object.keys(validateJazzArrangement(prefs))]) openingOverrides.add(key);
     paintStationName(); paintPrefs(); save();
     if (node) queueScene(label, { personality: musicalPersonality, favoriteProgressions });
     else {
       audibleSettings = personalSettings(); audiblePersonalMeta = metadata;
-      notice(label + ' is ready. Press Play jazz.');
+      if (personalRoom) notice(label + ' is ready.');
     }
   }
   if (typeof createJazzPersonalRoom === 'function') {
     personalRoom = createJazzPersonalRoom({
-      root: $('personal-room'), sharedInitial: Boolean(sharedStation || sharedSource),
+      root: $('personal-room'), bandPanel: $('panel-band'), manualInitial: Boolean(activeStation || sharedSource),
       getSettings: personalSettings, getTrackName: () => $('track-name').textContent,
       applyMix: applyPersonalMix,
       restoreManual: settings => applyPersonalMix({ ...settings, personality: null }, 'Your manual mix'),
@@ -993,7 +1003,7 @@ void (async () => {
     }
   });
   if (android) $('android-station-link').addEventListener('click', android.openStation);
-  if (sharedStation) notice((sharedStation.name ? 'Station “' + sharedStation.name + '” loaded.' : 'Shared station loaded.') + ' Press Play jazz to start.');
-  else if (sharedSource) notice('Shared settings loaded. Press Play jazz to start.');
-  if (invalidSettingsLink) notice('This settings link could not be loaded. Press Play jazz to start with your usual settings.', true);
+  if (sharedStation) notice(sharedStation.name ? 'Station “' + sharedStation.name + '” loaded.' : 'Shared station loaded.');
+  else if (sharedSource) notice('Shared settings loaded.');
+  if (invalidSettingsLink) notice('This settings link could not be loaded. Press Play to start with your usual settings.', true);
 })();

@@ -4,13 +4,13 @@
 
 ## Personal Radio
 
-The web player now includes the separate note and radio companions, four personal listening modes, audible taste controls, CSV/JSON favorites imports, saved audio moments, local daily routines, and optional standard Bluetooth heart-rate input with an explicit simulator. World Radio lets you save HTTPS streams and prepare a station for broadcasting.
+Press **Play My Mix** to start. The player toolbar also holds Volume, Mute, and Auto Shuffle. Open **Inside the Band** for the band mix and the four personal listening modes, including their musical personality and favorites controls. Saved audio moments, daily routines, and optional Bluetooth heart-rate input are in the same drawer.
 
 See [Personal Radio: features, connections, privacy, and verification](PERSONAL-RADIO.md) for the implemented behavior and remaining external integrations. Personal profiles stay on the device. Existing compact station links remain compatible; use the separate taste export to move a personal profile.
 
 ## The band
 
-Doodle Jazz plays original jazz in your browser. **I dig this!** sits alongside **Play jazz**. Save or open stations beside the **Controls** heading. Leave the name blank to save the station under the current stage title. The circle of fifths selects the key, with beats per bar and phrase length inside the circle.
+Doodle Jazz plays original jazz in your browser. **I dig this!** sits alongside **Play My Mix**. Open **Stations & sharing** to save, open, or share a station. Leave the name blank to save it under the current stage title. Under **Inside the Band → Band mix**, the circle of fifths selects the key, with beats per bar and phrase length inside the circle.
 
 The band uses lossless recordings of grand piano, upright bass, acoustic drums, and tenor sax, with synthesized alternatives if the samples are unavailable. In swing, the drummer keeps time on the ride, closes the hi-hat on two and four, and answers the lead in the gaps. Cool jazz uses recorded brushes. **New set** and **Shuffle the trio** take effect when the current four-bar phrase ends, and larger tempo changes ease in over three bars. [Sound credits](sounds/)
 
@@ -22,7 +22,7 @@ Select the star beside Piano, Bass, or Drums to feature that player. The feature
 
 **Shuffle the trio** changes one or two instrument genres and brings the mix in at the next phrase. **Undo** restores the previous choices. An active saved beatMAP takes priority over the drummer's genre.
 
-Choose **Mood** beside Auto-shuffle. Sleepy keeps the band at 55–82 BPM with softer drums. Focus stays at 84–112 BPM with smaller changes. Uppy runs at 118–156 BPM with a brighter mix and stronger beat. Balanced uses the full range. Mood guides random and scheduled shuffles. Opening a station yourself recalls its saved mix.
+Choose **Mood** under **Inside the Band → Band mix**. Sleepy keeps the band at 55–82 BPM with softer drums. Focus stays at 84–112 BPM with smaller changes. Uppy runs at 118–156 BPM with a brighter mix and stronger beat. Balanced uses the full range. Mood guides random and scheduled shuffles. Opening a station yourself recalls its saved mix.
 
 Each genre has its own artwork and title vocabulary. The stage title is generated from the audible arrangement and its seed. With a custom trio, the title and picture follow the first instrument that differs from the preset, in piano, bass, and drums order. **Dark mode** is in the header and master volume goes to 110%. In **Share**, **Copy settings link** shares the controls in a short code made from letters and numbers. **Copy station link** uses a self-contained code for the controls, opening seed, station name, and up to 32 learned chord progressions with their play weights. Existing settings and station links can still open. Stations use the built-in sounds.
 
@@ -36,7 +36,7 @@ The player renders audio in advance and fills up to about eight seconds ahead. O
 
 Jazz starts with band drums by default. Existing beatMAP grooves can still be replayed from **Saved grooves**. Choose a **Drum genre** to return to the band kit.
 
-Choose **Auto-shuffle** and an interval of 5, 15, 30, or 60 minutes of playback. **Shuffle from** can make random mixes, cycle through the stations saved in this browser, or alternate the two. **Vary key** can move a random mix to a neighboring key and **Vary beats per bar** chooses a meter that suits the genre. Both switches are optional and take effect at the next musical phrase. **Open station** and station rotation both load the arrangement, seed, and learned progressions in the current player at the next phrase. Your master volume, theme, announcer, and timer preferences carry over. **Listen forever** locks the transport while the page is open and the device is awake.
+Choose an **Auto Shuffle** interval of 5, 15, 30, or 60 minutes of playback. In **Band mix**, **Shuffle from** can make random mixes, cycle through the stations saved in this browser, or alternate the two. **Vary key** can move a random mix to a neighboring key and **Vary beats per bar** chooses a meter that suits the genre. Both switches are optional and take effect at the next musical phrase. **Open station** and station rotation load the arrangement, seed, and learned progressions in the current player at the next phrase. Your master volume, mute, theme, announcer, and timer preferences carry over. **Listen forever** locks the transport while the page is open and the device is awake.
 
 The **Announcer** is on by default. Chad uses Piper Joe in supported browsers, with an installed English voice as a fallback. The first announcement or **Preview voice** loads about 28 MB of voice files. Speech is made on your device, and the music continues while Joe prepares the line. The band pauses for spoken changes, including when the sax or singer joins, and resumes afterward. Under **Voice settings**, choose a voice and level or edit the default sign-off, “This is Chad with Doodle Jazz.” **Chad’s one-liners** rotate at set changes and between solo sections. **News → Read on air** reads fresh bulletins at musical breaks with or without Auto-shuffle. **Read latest** plays the current brief on demand and shows its sources. [Voice credits](vendor/piper-joe/)
 

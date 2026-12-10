@@ -64,9 +64,10 @@ function readState() {
 export function createJazzPersonalRoom(bridge) {
   const root = bridge.root;
   if (!root) return null;
+  const bandPanel = bridge.bandPanel;
   const state = readState();
-  let activeMode = bridge.sharedInitial ? 'manual' : state.mode;
-  let manualUntil = bridge.sharedInitial ? Date.now() + 3600000 : 0;
+  let activeMode = bridge.manualInitial ? 'manual' : state.mode;
+  let manualUntil = bridge.manualInitial ? Date.now() + 3600000 : 0;
   let activeRoutine = null, lastRoutineKey = null, discoverySeed = Date.now() >>> 0;
   let heartSource = 'off', heartReadings = [], heartConnected = false, lastPulseApply = 0, lastPulseKey = 'false:0:0';
   let heartSourceRevision = 0;
@@ -83,19 +84,19 @@ export function createJazzPersonalRoom(bridge) {
     catch { status('Your changes work for this visit, but this browser could not save them.', true); return false; }
   };
   root.innerHTML = [
-    '<div class="personal-heading"><div><p class="room-eyebrow">YOUR KIND OF JAZZ</p><h2>A little more you.</h2></div>',
-    '<button type="button" id="personal-manual">Manual mix</button></div>',
-    '<div class="personal-modes" id="personal-modes" aria-label="Personal listening mode"></div>',
-    '<p id="personal-summary" class="personal-summary"></p>',
-    '<p id="personal-status" class="personal-status" role="status" aria-live="polite"></p>',
-    '<nav class="personal-nav" aria-label="Personal station tools">',
-    '<button type="button" data-panel="taste" aria-pressed="true" aria-controls="panel-taste">Your taste</button>',
-    '<button type="button" data-panel="moments" aria-pressed="false" aria-controls="panel-moments">Saved moments <span id="moment-count">0</span></button>',
-    '<button type="button" data-panel="routine" aria-pressed="false" aria-controls="panel-routine">Rhythm of your day</button>',
-    '<button type="button" data-panel="pulse" aria-pressed="false" aria-controls="panel-pulse">Watch & pulse</button>',
+    '<nav class="personal-nav" aria-label="Band and listening preferences">',
+    bandPanel ? '<button type="button" data-panel="band" aria-controls="panel-band">Band mix</button>' : '',
+    '<button type="button" data-panel="taste" aria-controls="panel-taste">Your taste</button>',
+    '<button type="button" data-panel="moments" aria-controls="panel-moments">Saved moments <span id="moment-count">0</span></button>',
+    '<button type="button" data-panel="routine" aria-controls="panel-routine">Routines</button>',
+    '<button type="button" data-panel="pulse" aria-controls="panel-pulse">Watch &amp; pulse</button>',
     '</nav>',
+    '<p id="personal-status" class="personal-status" role="status" aria-live="polite"></p>',
     '<section id="panel-taste" class="personal-panel" aria-label="Your musical taste">',
-    '<div class="personal-two"><div><h3>Make it feel like you</h3><p>These choices shape the original notes, chords, and rhythms the band plays.</p>',
+    '<div class="personal-heading"><p id="personal-summary" class="personal-summary"></p>',
+    '<button type="button" id="personal-manual">Manual mix</button></div>',
+    '<div class="personal-modes" id="personal-modes" role="group" aria-label="Personal listening mode"></div>',
+    '<div class="personal-two"><div><h3>Musical personality</h3>',
     '<label class="personal-field">Station name<input id="personal-name" type="text" maxlength="48" autocomplete="off"></label>',
     '<div id="personal-sliders"></div><div class="personal-actions"><button type="button" class="personal-primary" id="personal-apply">Apply my taste</button>',
     '<button type="button" id="personal-surprise">New discovery</button></div>',
@@ -160,10 +161,15 @@ export function createJazzPersonalRoom(bridge) {
     check.type = 'checkbox'; check.value = index; check.checked = true;
     label.append(check, document.createTextNode(day)); $('routine-days').append(label);
   });
-  root.querySelectorAll('[data-panel]').forEach(button => button.addEventListener('click', () => {
-    root.querySelectorAll('[data-panel]').forEach(tab => tab.setAttribute('aria-pressed', tab === button));
-    root.querySelectorAll('.personal-panel').forEach(panel => { panel.hidden = panel.id !== 'panel-' + button.dataset.panel; });
-  }));
+  const tabs = root.querySelectorAll('[data-panel]');
+  const panels = root.querySelectorAll('.personal-panel');
+  function selectPanel(name) {
+    tabs.forEach(tab => tab.setAttribute('aria-pressed', tab.dataset.panel === name));
+    panels.forEach(panel => { panel.hidden = panel.id !== 'panel-' + name; });
+    if (bandPanel) bandPanel.hidden = name !== 'band';
+  }
+  tabs.forEach(tab => tab.addEventListener('click', () => selectPanel(tab.dataset.panel)));
+  selectPanel(bandPanel ? 'band' : 'taste');
   const editingMode = () => PERSONAL_MODES.includes(activeMode) ? activeMode : 'mirror';
   function paintDraft(profile) {
     $('personal-name').value = profile.name;
@@ -177,8 +183,8 @@ export function createJazzPersonalRoom(bridge) {
     const profile = state.profiles[editingMode()];
     paintDraft(profile);
     $('personal-summary').textContent = activeMode === 'manual'
-      ? 'Manual mix · the band follows the controls below.'
-      : PERSONAL_MODE_LABELS[activeMode] + ' · ' + profile.name + ' · ' + descriptions[activeMode];
+      ? 'Manual mix · the band follows your Band mix settings.'
+      : PERSONAL_MODE_LABELS[activeMode] + ' · ' + profile.name;
   }
   function applySound(reason) {
     if (activeMode === 'manual') return;
@@ -203,7 +209,7 @@ export function createJazzPersonalRoom(bridge) {
     activeMode = state.mode = mode; holdRoutine(); persist(); paintMode();
     if (mode === 'manual') { bridge.restoreManual(manualSnapshot); appliedProfile = null; appliedMode = 'manual'; }
     else applySound(PERSONAL_MODE_LABELS[mode]);
-    status(mode === 'manual' ? 'Manual controls are in charge.' : 'Your ' + PERSONAL_MODE_LABELS[mode].toLowerCase() + ' mix is ready. Press Play jazz if the band is stopped.');
+    status(mode === 'manual' ? 'Manual controls are in charge.' : 'Your ' + PERSONAL_MODE_LABELS[mode].toLowerCase() + ' mix is ready.');
     paintRoutineStatus();
   }
   $('personal-manual').addEventListener('click', () => chooseMode('manual'));
