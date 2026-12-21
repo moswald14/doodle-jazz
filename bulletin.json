@@ -1,19 +1,19 @@
 {
   "topic": "Good news from around the world",
-  "script": "New York City completed a $48 million project adding stormwater systems to 57 parks in Brooklyn, Queens and the Bronx, helping manage heavy rain and reduce flood risk, the mayor’s office announced December 18, 2026.",
-  "publishedAt": "2026-12-21T05:48:34.030Z",
+  "script": "The World Wildlife Fund reported on December 15, 2026, that eastern monarch butterflies showed signs of recovery, with their population up 64% in the latest count. The group says continued habitat protection in Mexico and planting milkweed along their migration route can help.",
+  "publishedAt": "2026-12-21T15:36:58.272Z",
   "sources": [
     {
-      "url": "https://www.nyc.gov/mayors-office/news/2026/12/mayor-mamdani-completes--48-million-project-to-protect-57-parks-?utm_source=openai",
-      "title": "Mayor Mamdani Completes $48 Million Project to Protect 57 Parks and Neighborhoods from Flooding Across Brooklyn, Queens "
+      "url": "https://www.worldwildlife.org/news/nature-breaking/5-conservation-wins-to-celebrate-from-2026/?utm_source=openai",
+      "title": "5 Conservation Wins to Celebrate From 2026 | WWF"
     }
   ],
   "recent": [
+    "New York City completed a $48 million project adding stormwater systems to 57 parks in Brooklyn, Queens and the Bronx, helping manage heavy rain and reduce flood risk, the mayor’s office announced December 18, 2026.",
     "New Jersey’s Liquid Church and relief group Rise Against Hunger say thousands of volunteers packed meals for children facing malnutrition during a December drive at six church locations, with a goal of preparing one million meals.",
     "NASA-backed researchers reported on December 16, 2026, that samples from asteroid Bennu contain phosphorus compounds alongside other organic molecules—ingredients relevant to life’s chemistry. The findings add to evidence that life’s raw materials existed in the early solar system, Space.com reported.",
     "The Palm Springs Art Museum scheduled a free, all-ages Family+ event for Sunday, December 20, 2026, with activities for young people and families, the museum announced.",
     "Cambridge, Massachusetts, is scheduled to reopen its redesigned Linear Park on December 23, 2026, restoring public access to a popular walking and biking route, the city announced.",
-    "New York City completed a $48 million project to upgrade 57 parks in Brooklyn, Queens and the Bronx with systems that capture stormwater and help reduce flood risk, Mayor Zohran Mamdani’s office announced December 18, 2026.",
-    "Harvard’s Museum of Natural History opened a new bilingual exhibit on December 10, 2026, bringing ancient ocean fossils to life through years of Harvard-led research."
+    "New York City completed a $48 million project to upgrade 57 parks in Brooklyn, Queens and the Bronx with systems that capture stormwater and help reduce flood risk, Mayor Zohran Mamdani’s office announced December 18, 2026."
   ]
 }
