@@ -1,19 +1,19 @@
 {
   "topic": "Good news from around the world",
-  "script": "NASA released the first images from its Nancy Grace Roman Space Telescope on December 7, 2026, showing the observatory’s ability to capture wide views of the universe. Scientists will use the telescope to study dark energy, dark matter, and planets beyond our solar system.",
-  "publishedAt": "2027-01-02T06:35:16.778Z",
+  "script": "The National Fish and Wildlife Foundation announced on December 17 more than $2 million in grants to restore freshwater habitats in five Southern states, helping native fish and wildlife.",
+  "publishedAt": "2027-01-02T15:24:46.872Z",
   "sources": [
     {
-      "url": "https://science.nasa.gov/astrophysics/programs/cosmic-origins/community/romans-first-images-to-be-revealed/?utm_source=openai",
-      "title": "Roman’s First Images to be Revealed - NASA Science"
+      "url": "https://www.globenewswire.com/news-release/2026/12/17/3423814/0/en/nfwf-announces-2-million-in-grants-to-restore-freshwater-habitats-across-the-south.html?utm_medium%E2%80%A6=undefinedpage%2F4%2F&utm_source=openai",
+      "title": "NFWF Announces $2 Million in Grants to Restore Freshwater Habitats across the South"
     }
   ],
   "recent": [
+    "NASA released the first images from its Nancy Grace Roman Space Telescope on December 7, 2026, showing the observatory’s ability to capture wide views of the universe. Scientists will use the telescope to study dark energy, dark matter, and planets beyond our solar system.",
     "Worcester’s Indian Lake community garden celebrated new improvements on December 13, including a mural and additions to its teaching garden. The project has turned a once-overgrown lot into a place for growing food and bringing neighbors together.",
     "New York City announced that more than 600 free and low-cost performances are scheduled across the city in January as part of JanArtsNYC, giving residents and visitors more ways to enjoy the arts.",
     "The Delaware Museum of Nature and Science schedules its Star Lab space-and-Earth science programs for January 3, 2027, with immersive dome shows for visitors of all ages.",
     "The Associated Press reports that researchers photographed a previously undocumented jaguar in southern Arizona on December 21, 2026—the third confirmed there in less than 18 months, a hopeful sign that the mountain habitat may support the endangered cats.",
-    "New York City Parks schedules a free family art workshop in Kissena Park, Queens, on January 2, 2027. Children and families can make calendars inspired by their favorite parts of the seasons.",
-    "The South Beach Jazz Festival schedules a free outdoor concert by vocalist Carmen Lundy at Collins Park in Miami Beach on January 15, 2027, from 8 to 10 p.m., as part of its January 14–17 festival."
+    "New York City Parks schedules a free family art workshop in Kissena Park, Queens, on January 2, 2027. Children and families can make calendars inspired by their favorite parts of the seasons."
   ]
 }
